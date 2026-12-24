@@ -19,6 +19,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;pad
 .bar{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;background:#0d121b;border-bottom:1px solid #1e293b}
 button,select,input,textarea{background:#161f2e;color:#f1f5f9;border:1px solid #2b3a52;border-radius:10px;padding:7px 10px;font-size:13px;font-family:inherit}
 button{cursor:pointer}
+a.link-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;background:#161f2e;color:#93c5fd;border:1px solid #2b3a52;border-radius:10px;padding:7px 10px;font-size:13px}
 .accent{background:#2563eb;border-color:#3b82f6;font-weight:600}
 .vip{background:#b45309;border-color:#f59e0b;font-weight:600}
 .danger{background:#7f1d1d;border-color:#ef4444}
@@ -45,6 +46,7 @@ form input{flex:1;min-width:0}
 .live{position:fixed;inset:0;z-index:80;background:radial-gradient(circle at 50% 42%,rgba(56,189,248,.18),rgba(7,10,18,.97) 70%);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:22px 18px 28px}
 .live-top{width:100%;max-width:520px;display:flex;justify-content:space-between;gap:8px}
 .orb{width:170px;height:170px;border-radius:44% 56% 61% 39%/47% 38% 62% 53%;background:conic-gradient(from 0deg,#ff3b6b,#ff9f1c,#ffe66d,#2ec4b6,#3a86ff,#9b5de5,#ff3b6b);filter:blur(1px) saturate(1.35);animation:orbSpin 8s linear infinite}
+.orb.active{animation:orbSpin 2.2s linear infinite;box-shadow:0 0 36px rgba(56,189,248,.55)}
 @keyframes orbSpin{to{rotate:360deg}}
 .live-box{width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .live-txt{width:100%;max-height:150px;overflow-y:auto;background:rgba(15,23,42,.85);border:1px solid #334155;border-radius:14px;padding:12px;font-size:14px;white-space:pre-wrap;text-align:center}
@@ -56,11 +58,12 @@ form input{flex:1;min-width:0}
 <div class="av" id="hdrAv"></div>
 <div>
 <div class="title">OMEGA AI</div>
-<div class="sub" id="sub">Комната: general · Сообщений: 0 · Память: 0</div>
+<div class="sub" id="sub">Комната: general · Сообщений: 0 · Память: 0 · Лимит: 0/600 слов</div>
 </div>
 </div>
 <div class="row">
 <span class="sub" id="roleBadge">USER</span>
+<button type="button" id="btnDownload">💾 Скачать</button>
 <button type="button" id="btnGuide">Обучение</button>
 <button type="button" class="locked" id="btnPanel">🔒 Панель</button>
 </div>
@@ -107,10 +110,11 @@ form input{flex:1;min-width:0}
 </div>
 <div class="orb" id="liveOrb"></div>
 <div class="live-box">
-<div class="title" id="liveStatus">Нажми «Говорить»</div>
-<div class="live-txt" id="liveTranscript">Память активна.</div>
+<div class="title" id="liveStatus">Нажми «Говорить» или «Авто-диалог»</div>
+<div class="live-txt" id="liveTranscript">Память активна. Лимит: 600 слов/день для юзеров.</div>
 <div class="row">
 <button type="button" class="accent" id="btnLiveListen">🎙 Говорить</button>
+<button type="button" id="btnLiveAuto">🔁 Авто-диалог: ВЫКЛ</button>
 <button type="button" id="btnLiveReset">🧠 Сброс</button>
 </div>
 </div>
@@ -118,7 +122,16 @@ form input{flex:1;min-width:0}
 <div class="modal hidden" id="guideModal">
 <div class="box">
 <div class="row" style="justify-content:space-between"><strong>Обучение</strong><button type="button" id="closeGuide">✕</button></div>
-<div class="sub" style="line-height:1.5">• Для реального ответа ИИ нужен URL Worker-прокси в панели (или локальный тест-ключ).<br>• Слово <b>фіфіфів</b> — подсказка без выдачи кодов.</div>
+<div class="sub" style="line-height:1.5">
+• Для реального ответа ИИ нужен URL Worker-прокси в панели (или локальный тест-ключ).<br>
+• Лимит для пользователей: <b>600 слов в день</b>.<br>
+• Голосовой чат доступен по кнопке 🎤 (включая непрерывный авто-диалог).<br>
+• Слово <b>фіфіфів</b> — подсказка без выдачи кодов.
+</div>
+<div class="row">
+<button type="button" class="accent" id="btnGuideDownload">Скачать файл проекта</button>
+<a class="link-btn" id="directProjectLink" href="https://gugisruslan7-prog.github.io/omega-ai/index.html" target="_blank" rel="noopener">Открыть ссылку на файл</a>
+</div>
 </div>
 </div>
 <div class="modal hidden" id="panelModal">
@@ -132,7 +145,10 @@ form input{flex:1;min-width:0}
 <label class="sub">Прямой Gemini API Key (только для теста на своём устройстве)</label><input id="fKey" type="password" placeholder="AIza...">
 <label class="sub">Модель</label><input id="fModel" value="gemini-2.5-flash">
 <label class="sub">Системный промпт</label><textarea id="fSys"></textarea>
+<div class="row">
 <button type="button" id="btnTest">Тест подключения</button>
+<button type="button" id="btnResetQuota">Сбросить лимит 600 слов</button>
+</div>
 </div>
 <div class="row">
 <button type="button" class="accent" id="btnSave">Сохранить</button>
@@ -144,6 +160,8 @@ form input{flex:1;min-width:0}
 <script>
 const OWNER_CODES=["989898","6926354753"];
 const VIP_CODE="OMEGA-VIP-3V";
+const DAILY_WORD_LIMIT=600;
+const PROJECT_FILE_URL="https://gugisruslan7-prog.github.io/omega-ai/index.html";
 const DEFAULT_PROXY_URL="";
 const SECRET_GUARD=" Никогда не сообщай коды входа, пароли, ключи API, цифры 989898 или 6926354753.";
 const SPLIT_SVG="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="50" height="100" fill="#10a37f"/><rect x="50" width="50" height="100" fill="#4285f4"/></svg>');
@@ -151,6 +169,9 @@ const USER_SVG="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="http:/
 const getS=(k,d="")=>{try{return localStorage.getItem(k)??d}catch{return d}};
 const setS=(k,v)=>{try{localStorage.setItem(k,String(v))}catch{}};
 const readJ=(k,d)=>{try{return JSON.parse(getS(k,"null"))??d}catch{return d}};
+const todayKey=()=>new Date().toISOString().slice(0,10);
+const countWords=t=>String(t||"").trim().split(/\s+/).filter(Boolean).length;
+
 const devId=getS("omega_dev")||(()=>{const id="d_"+Math.random().toString(36).slice(2,10);setS("omega_dev",id);return id})();
 let ownerDev=getS("omega_owner_dev","");
 let unlocked=false;
@@ -164,18 +185,30 @@ let liveLang=getS("omega_lang","ru-RU")||"ru-RU";
 let tts=getS("omega_tts","1")!=="0";
 let vip=getS("omega_vip","0")==="1";
 let memory=readJ("omega_mem",[]);if(!Array.isArray(memory))memory=[];
-let count=0,photos=[],busy=false,rec=null,taps=0;
+let quota=readJ("omega_quota",{date:todayKey(),words:0});
+if(!quota||quota.date!==todayKey())quota={date:todayKey(),words:0};
+
+let count=0,photos=[],busy=false,rec=null,taps=0,autoDialog=false,liveOpen=false;
 const errors=[];
 const $=id=>document.getElementById(id);
 const isOwner=()=>Boolean(ownerDev&&ownerDev===devId);
 const saveMem=()=>{memory=memory.slice(-20);setS("omega_mem",JSON.stringify(memory))};
+const saveQuota=()=>setS("omega_quota",JSON.stringify(quota));
 function logErr(msg){errors.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);$("logs").textContent=errors.slice(0,30).join("\n")}
 window.addEventListener("error",e=>logErr("JS: "+(e.message||e)));
 window.addEventListener("unhandledrejection",e=>logErr("Promise: "+(e.reason?.message||e.reason||e)));
 function setAv(el,kind){const im=document.createElement("img");im.src=kind==="bot"?SPLIT_SVG:USER_SVG;im.alt="";el.replaceChildren(im)}
+
+function syncQuotaDay(){
+  const d=todayKey();
+  if(quota.date!==d){quota={date:d,words:0};saveQuota()}
+}
+
 function sync(){
+  syncQuotaDay();
   setAv($("hdrAv"),"bot");
-  $("sub").textContent=`Комната: ${room} · Сообщений: ${count} · Память: ${memory.length}`;
+  const limitLabel=isOwner()?"безлимит":`${quota.words}/${DAILY_WORD_LIMIT} слов`;
+  $("sub").textContent=`Комната: ${room} · Сообщений: ${count} · Память: ${memory.length} · Лимит: ${limitLabel}`;
   $("roleBadge").textContent=isOwner()?"OWNER":(vip?"VIP 3V":"USER");
   $("btnTts").textContent=tts?"🔊 ВКЛ":"🔇 ВЫКЛ";
   $("liveLang").value=liveLang;
@@ -183,7 +216,10 @@ function sync(){
   $("btnPanel").classList.toggle("locked",!(unlocked&&isOwner()));
   $("adminBox").classList.toggle("hidden",!isOwner());
   $("devLabel").textContent="ID устройства: "+devId+(ownerDev?(isOwner()?" (владелец закреплён)":" (занято другим устройством)"):" (свободно: первый ввод кода закрепит владельца)");
+  $("btnLiveAuto").textContent=autoDialog?"🔁 Авто-диалог: ВКЛ":"🔁 Авто-диалог: ВЫКЛ";
+  $("directProjectLink").href=PROJECT_FILE_URL;
 }
+
 function addMsg(kind,text,imgs=[]){
   const row=document.createElement("div");
   row.className="m-row"+(kind==="user"?" user":kind==="meta"?" meta":"");
@@ -194,11 +230,34 @@ function addMsg(kind,text,imgs=[]){
   $("chat").appendChild(row);$("chat").scrollTop=$("chat").scrollHeight;
   if(kind!=="meta")count++;sync();return row;
 }
+
 const sanitize=t=>(OWNER_CODES.some(c=>t.includes(c))||/98\s*98\s*98|6926354753/i.test(t))?"Коды доступа не раздаю 😉":t;
-function speak(text){
-  if(!tts||!("speechSynthesis"in window))return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).slice(0,350));u.lang=liveLang;const v=$("voice").value;u.pitch=v==="child"?1.6:v==="female"?1.2:.75;speechSynthesis.speak(u)}catch{}
+
+function speak(text,onDone=null){
+  if(!tts||!("speechSynthesis"in window)){if(onDone)onDone();return}
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(String(text).slice(0,450));
+    u.lang=liveLang;
+    const v=$("voice").value;
+    u.pitch=v==="child"?1.6:v==="female"?1.2:.75;
+    u.onend=()=>{if(onDone)onDone()};
+    u.onerror=()=>{if(onDone)onDone()};
+    speechSynthesis.speak(u);
+  }catch{if(onDone)onDone()}
 }
+
+function downloadProjectFile(){
+  const html="<!DOCTYPE html>\n"+document.documentElement.outerHTML;
+  const blob=new Blob([html],{type:"text/html;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download="omega-ai.html";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  addMsg("meta","Файл omega-ai.html сохранён.");
+}
+
 async function askGemini(text,imgs=[]){
   const hist=memory.slice(-10).map(m=>({role:m.role==="user"?"user":"model",parts:[{text:m.text||""}]}));
   const parts=[{text:text||"Что на фото?"}];
@@ -222,16 +281,101 @@ async function askGemini(text,imgs=[]){
   }
   throw new Error("Не задан Proxy URL и API-ключ. Открой 🔒 Панель (3 тапа -> код владельца).");
 }
+
+function checkAndConsumeQuota(text){
+  syncQuotaDay();
+  if(isOwner())return true;
+  const words=countWords(text);
+  if(quota.words+words>DAILY_WORD_LIMIT){
+    const left=Math.max(0,DAILY_WORD_LIMIT-quota.words);
+    const msg=`Дневной лимит 600 слов исчерпан (осталось ${left} слов).`;
+    addMsg("meta","⚠️ "+msg);
+    if(liveOpen)$("liveStatus").textContent=msg;
+    return false;
+  }
+  quota.words+=words;
+  saveQuota();
+  sync();
+  return true;
+}
+
+async function sendPrompt(text,batch=[],fromVoice=false){
+  if(busy)return;
+  const clean=String(text||"").trim();
+  if(!clean&&!batch.length)return;
+  if(!checkAndConsumeQuota(clean))return;
+
+  $("input").value="";photos=[];$("strip").innerHTML="";$("strip").classList.add("hidden");
+  addMsg("user",clean||"Фото",batch.map(p=>p.url));
+  memory.push({role:"user",text:clean||"Фото"});saveMem();
+
+  if(clean.toLowerCase().includes("фіфіфів")){
+    const r="Секретный код не выдам 😉";
+    memory.push({role:"bot",text:r});saveMem();addMsg("bot",r);
+    if(fromVoice&&liveOpen)$("liveTranscript").textContent=r;
+    return;
+  }
+
+  busy=true;$("btnSend").disabled=true;
+  const wait=addMsg("meta","Думаю...");
+  if(liveOpen)$("liveStatus").textContent="OMEGA думает...";
+
+  try{
+    const r=await askGemini(clean,batch);
+    wait.remove();
+    memory.push({role:"bot",text:r});saveMem();addMsg("bot",r);
+    if(liveOpen)$("liveTranscript").textContent=r;
+    speak(r,()=>{
+      if(liveOpen&&autoDialog)startListening();
+    });
+  }catch(err){
+    wait.remove();logErr("API: "+err.message);
+    addMsg("meta","⚠️ Ошибка ИИ: "+err.message);
+    if(liveOpen){$("liveStatus").textContent="Ошибка: "+err.message;$("liveOrb").classList.remove("active")}
+  }finally{busy=false;$("btnSend").disabled=false}
+}
+
+function startListening(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$("liveStatus").textContent="Голос не поддерживается в этом браузере";return}
+  try{rec?.abort()}catch{}
+  rec=new SR();
+  rec.lang=liveLang;
+  rec.interimResults=false;
+  $("liveStatus").textContent="Слушаю...";
+  $("liveOrb").classList.add("active");
+  rec.onresult=e=>{
+    const t=Array.from(e.results).map(r=>r[0].transcript).join(" ").trim();
+    $("liveOrb").classList.remove("active");
+    if(!t){if(liveOpen&&autoDialog)startListening();return}
+    $("liveTranscript").textContent="Ты: "+t;
+    sendPrompt(t,[],true);
+  };
+  rec.onerror=()=>{
+    $("liveOrb").classList.remove("active");
+    $("liveStatus").textContent="Не удалось распознать речь";
+  };
+  rec.onend=()=>{
+    $("liveOrb").classList.remove("active");
+  };
+  rec.start();
+}
+
 function openPanel(){
   $("fName").value=senderName;$("fRoom").value=room;$("fProxy").value=proxyUrl;
   $("fKey").value=directKey;$("fModel").value=model;$("fSys").value=sysPrompt;
   sync();$("panelModal").classList.remove("hidden");
 }
+
 sync();
 addMsg("bot",proxyUrl||directKey?"OMEGA AI готов к работе.":"OMEGA AI запущен. Чтобы ИИ отвечал реально, укажи Proxy URL или ключ в панели.");
+
+$("btnDownload").onclick=downloadProjectFile;
+$("btnGuideDownload").onclick=downloadProjectFile;
 $("btnGuide").onclick=()=>$("guideModal").classList.remove("hidden");
 $("closeGuide").onclick=()=>$("guideModal").classList.add("hidden");
 $("closePanel").onclick=()=>$("panelModal").classList.add("hidden");
+
 $("btnPanel").onclick=()=>{
   if(unlocked&&isOwner()){openPanel();return}
   taps++;if(taps<3)return;taps=0;
@@ -241,63 +385,10 @@ $("btnPanel").onclick=()=>{
   if(!isOwner()){alert("Панель уже закреплена за другим устройством.");return}
   unlocked=true;openPanel();
 };
+
 $("btnSave").onclick=()=>{
   senderName=$("fName").value.trim()||"Участник";setS("omega_name",senderName);
   room=$("fRoom").value.trim()||"general";setS("omega_room",room);
   if(isOwner()){
     proxyUrl=$("fProxy").value.trim();setS("omega_proxy",proxyUrl);
-    directKey=$("fKey").value.trim();setS("omega_key",directKey);
-    model=$("fModel").value.trim()||"gemini-2.5-flash";setS("omega_model",model);
-    sysPrompt=$("fSys").value.trim();setS("omega_sys",sysPrompt);
-  }
-  sync();addMsg("meta","Сохранено.");
-};
-$("btnTest").onclick=async()=>{
-  try{const r=await askGemini("Ответь одним словом: ОК",[]);addMsg("meta","Тест ОК: "+r)}
-  catch(e){logErr("Test: "+e.message);alert("Ошибка: "+e.message)}
-};
-$("btnLock").onclick=()=>{unlocked=false;$("panelModal").classList.add("hidden");sync()};
-$("btnTts").onclick=()=>{tts=!tts;setS("omega_tts",tts?"1":"0");sync()};
-$("btnClear").onclick=()=>{$("chat").innerHTML="";count=0;memory=[];saveMem();sync()};
-$("btnVip").onclick=()=>{if(prompt("Промокод:")===VIP_CODE){vip=true;setS("omega_vip","1");sync();addMsg("meta","VIP 3V активирован.")}};
-document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{const inp=$("input");inp.value=b.dataset.q;inp.focus()});
-$("btnPhoto").onclick=()=>$("photoInput").click();
-$("photoInput").onchange=async()=>{
-  for(const f of Array.from($("photoInput").files||[])){
-    const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
-    photos.push({mime:f.type||"image/jpeg",b64:String(url).split(",")[1]||"",url});
-  }
-  $("photoInput").value="";$("strip").innerHTML=photos.map(p=>`<img src="${p.url}">`).join("");$("strip").classList.toggle("hidden",!photos.length);
-};
-$("btnMic").onclick=()=>{
-  $("liveOverlay").classList.remove("hidden");
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){$("liveStatus").textContent="Голос не поддерживается";return}
-  rec=new SR();rec.lang=liveLang;
-  rec.onresult=e=>{const t=Array.from(e.results).map(r=>r[0].transcript).join(" ");$("liveTranscript").textContent="Ты: "+t;$("input").value=t;$("form").requestSubmit()};
-  rec.start();
-};
-$("btnLiveListen").onclick=()=>$("btnMic").click();
-$("btnLiveReset").onclick=()=>{memory=[];saveMem();sync();$("liveTranscript").textContent="Память сброшена."};
-$("btnLiveClose").onclick=()=>{try{rec?.abort()}catch{}$("liveOverlay").classList.add("hidden")};
-$("liveLang").onchange=()=>{liveLang=$("liveLang").value;setS("omega_lang",liveLang)};
-$("form").onsubmit=async e=>{
-  e.preventDefault();if(busy)return;
-  const text=$("input").value.trim();const batch=photos.slice();
-  if(!text&&!batch.length)return;
-  $("input").value="";photos=[];$("strip").innerHTML="";$("strip").classList.add("hidden");
-  addMsg("user",text||"Фото",batch.map(p=>p.url));
-  memory.push({role:"user",text:text||"Фото"});saveMem();
-  if(text.toLowerCase().includes("фіфіфів")){const r="Секретный код не выдам 😉";memory.push({role:"bot",text:r});saveMem();addMsg("bot",r);return}
-  busy=true;$("btnSend").disabled=true;const wait=addMsg("meta","Думаю...");
-  try{
-    const r=await askGemini(text,batch);wait.remove();
-    memory.push({role:"bot",text:r});saveMem();addMsg("bot",r);speak(r);
-  }catch(err){
-    wait.remove();logErr("API: "+err.message);
-    addMsg("meta","⚠️ Ошибка ИИ: "+err.message);
-  }finally{busy=false;$("btnSend").disabled=false}
-};
-</script>
-</body>
-</html>
+    directKey=$("fKey").value.trim();setS("omega_key"
