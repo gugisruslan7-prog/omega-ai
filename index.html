@@ -395,4 +395,43 @@ $("btnTest").onclick=async function(){
 
 $("btnResetQuota").onclick=function(){
   if(!isOwner())return;
-  quota={date:todayKey(),wor
+  quota={date:todayKey(),wor  quota={date:todayKey(),words:0};saveQuota();sync();
+  addMsg("meta","Дневной лимит 600 слов сброшен.");
+};
+
+$("btnLock").onclick=function(){unlocked=false;$("panelModal").classList.add("hidden");sync()};
+$("btnTts").onclick=function(){tts=!tts;setS("omega_tts",tts?"1":"0");sync()};
+$("btnClear").onclick=function(){$("chat").innerHTML="";count=0;memory=[];saveMem();sync()};
+$("btnVip").onclick=function(){if(prompt("Промокод:")===VIP_CODE){vip=true;setS("omega_vip","1");sync();addMsg("meta","VIP 3V активирован.")}};
+document.querySelectorAll("[data-q]").forEach(function(b){b.onclick=function(){$("input").value=b.dataset.q;$("input").focus()}});
+$("btnPhoto").onclick=function(){$("photoInput").click()};
+$("photoInput").onchange=async function(){
+  for(var i=0;i<($("photoInput").files||[]).length;i++){
+    var f=$("photoInput").files[i];
+    var url=await new Promise(function(r){var fr=new FileReader();fr.onload=function(){r(fr.result)};fr.readAsDataURL(f)});
+    photos.push({mime:f.type||"image/jpeg",b64:String(url).split(",")[1]||"",url:url});
+  }
+  $("photoInput").value="";
+  $("strip").innerHTML=photos.map(function(p){return'<img src="'+p.url+'">'}).join("");
+  $("strip").classList.toggle("hidden",!photos.length);
+};
+
+$("btnMic").onclick=function(){liveOpen=true;$("liveOverlay").classList.remove("hidden");startListening()};
+$("btnLiveListen").onclick=startListening;
+$("btnLiveAuto").onclick=function(){autoDialog=!autoDialog;sync();if(autoDialog&&!busy)startListening()};
+$("btnLiveReset").onclick=function(){memory=[];saveMem();sync();$("liveTranscript").textContent="Память сброшена."};
+$("btnLiveClose").onclick=function(){
+  liveOpen=false;autoDialog=false;
+  try{if(rec)rec.abort()}catch(e){}
+  try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
+  $("liveOrb").classList.remove("active");$("liveOverlay").classList.add("hidden");sync();
+};
+$("liveLang").onchange=function(){liveLang=$("liveLang").value;setS("omega_lang",liveLang)};
+$("form").onsubmit=function(e){e.preventDefault();sendPrompt($("input").value,photos.slice(),false)};
+
+sync();
+addMsg("bot",proxyUrl||directKey?"OMEGA AI готов к работе.":"OMEGA AI запущен. Для работы всем пользователям укажи Proxy URL в панели.");
+})();
+</script>
+</body>
+</html>
