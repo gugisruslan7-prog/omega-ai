@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OMEGA AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0e14;
+      color: #f1f5f9;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid #1e293b;
+      background: #111622;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; }
+    .dot.online { background: #22c55e; }
+    .actions { display: flex; gap: 8px; }
+    button {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button.primary { background: #2563eb; border-color: #3b82f6; }
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .msg {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .user { align-self: flex-end; background: #1d4ed8; }
+    .ai { align-self: flex-start; background: #1e293b; }
+    form {
+      display: flex;
+      gap: 8px;
+      padding: 12px;
+      border-top: 1px solid #1e293b;
+      background: #111622;
+    }
+    input[type="text"], input[type="password"] {
+      flex: 1;
+      background: #0b0e14;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 15px;
+    }
+    dialog {
+      margin: auto;
+      background: #111622;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 20px;
+      width: min(92vw, 420px);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="statusDot" class="dot"></span>
+      <span>OMEGA AI</span>
+      <small id="statusText" style="color:#94a3b8;font-weight:400;">офлайн</small>
+    </div>
+    <div class="actions">
+      <button id="settingsBtn" type="button" title="Настройки">⚙️</button>
+      <button id="clearKeyBtn" type="button" title="Удалить ключ">🗑</button>
+    </div>
+  </header>
+
+  <main id="chat">
+    <div class="msg ai">Открой ⚙️, вставь API-ключ в браузере (он сохранится только в localStorage) и напиши сообщение.</div>
+  </main>
+
+  <form id="chatForm">
+    <input id="promptInput" type="text" placeholder="Напиши сообщение..." autocomplete="off" required />
+    <button class="primary" type="submit">Отправить</button>
+  </form>
+
+  <dialog id="settingsDialog">
+    <form id="settingsForm" method="dialog">
+      <h3 style="margin-bottom:10px;">Настройки API</h3>
+      <input id="apiKeyInput" type="password" placeholder="Вставь ключ (сохранится в localStorage)" />
+      <div class="modal-actions">
+        <button id="cancelBtn" type="button">Отмена</button>
+        <button class="primary" type="submit">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = 'omega_ai_gemini_key';
+    const MODEL = 'gemini-2.5-flash';
+
+    const chat = document.getElementById('chat');
+    const chatForm = document.getElementById('chatForm');
+    const promptInput = document.getElementById('promptInput');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const clearKeyBtn = document.getElementById('clearKeyBtn');
+    const settingsDialog = document.getElementById('settingsDialog');
+    const settingsForm = document.getElementById('settingsForm');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const cancelBtn = document.getElementById('cancelBtn');
+
+    function getKey() {
+      return (localStorage.getItem(STORAGE_KEY) || '').trim();
+    }
+
+    function refreshStatus() {
+      const hasKey = Boolean(getKey());
+      statusDot.classList.toggle('online', hasKey);
+      statusText.textContent = hasKey ? 'в сети' : 'офлайн';
+    }
+
+    function addMessage(role, text) {
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+      return div;
+    }
+
+    settingsBtn.addEventListener('click', () => {
+      apiKeyInput.value = getKey();
+      settingsDialog.showModal();
+    });
+
+    cancelBtn.addEventListener('click', () => settingsDialog.close());
+
+    settingsForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = apiKeyInput.value.trim();
+      if (val) {
+        localStorage.setItem(STORAGE_KEY, val);
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+      refreshStatus();
+      settingsDialog.close();
+    });
+
+    clearKeyBtn.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      refreshStatus();
+      addMessage('ai', 'Ключ удалён из localStorage.');
+    });
+
+    chatForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = promptInput.value.trim();
+      const key = getKey();
+      if (!text) return;
+      if (!key) {
+        addMessage('ai', 'Сначала укажи ключ в настройках (⚙️).');
+        return;
+      }
+
+      addMessage('user', text);
+      promptInput.value = '';
+      const pending = addMessage('ai', 'Думаю...');
+
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(key)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text }] }]
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `HTTP ${res.status}`);
+        }
+        const reply =
+          data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') ||
+          'Пустой ответ.';
+        pending.textContent = reply;
+      } catch (err) {
+        pending.textContent = `Ошибка: ${err.message}`;
+      }
+    });
+
+    refreshStatus();
+  </script>
+</body>
+</html>
