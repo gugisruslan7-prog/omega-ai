@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>OMEGA AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #0b0e14; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; background: #0f141e; border-bottom: 1px solid #1e293b; }
+    .title { font-weight: 700; font-size: 15px; }
+    .sub { font-size: 11px; color: #94a3b8; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .bar { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px; background: #0d121b; border-bottom: 1px solid #1e293b; }
+    button, select, input, textarea { background: #161f2e; color: #f1f5f9; border: 1px solid #2b3a52; border-radius: 10px; padding: 7px 10px; font-size: 13px; }
+    button { cursor: pointer; }
+    .accent { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
+    .vip { background: #b45309; border-color: #f59e0b; font-weight: 600; }
+    .danger { background: #7f1d1d; border-color: #ef4444; }
+    .hidden { display: none !important; }
+    #chat { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .msg { max-width: 90%; padding: 10px 12px; border-radius: 12px; background: #161f2e; border: 1px solid #243247; white-space: pre-wrap; word-break: break-word; line-height: 1.4; }
+    .msg.user { align-self: flex-end; background: #1d4ed8; border-color: #3b82f6; }
+    .msg.meta { align-self: center; background: transparent; border: none; color: #94a3b8; font-size: 12px; padding: 4px; }
+    .msg img { display: block; max-width: 220px; border-radius: 8px; margin-bottom: 6px; }
+    .quick { display: flex; gap: 6px; overflow-x: auto; padding: 6px 12px; background: #0c111a; border-top: 1px solid #1e293b; }
+    .quick button { flex: 0 0 auto; font-size: 12px; padding: 5px 9px; }
+    #strip { display: flex; gap: 6px; overflow-x: auto; padding: 6px 12px; background: #0c111a; border-top: 1px solid #1e293b; }
+    #strip img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
+    form { display: flex; gap: 6px; padding: 10px 12px; background: #0f141e; border-top: 1px solid #1e293b; }
+    form input { flex: 1; min-width: 0; }
+    .modal { position: fixed; inset: 0; background: rgba(2,6,23,.88); display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 50; }
+    .box { width: 100%; max-width: 500px; max-height: 90dvh; overflow-y: auto; background: #0f172a; border: 1px solid #334155; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .logs { background: #090d14; border: 1px solid #1e293b; border-radius: 8px; padding: 8px; font-size: 12px; font-family: monospace; max-height: 180px; overflow-y: auto; white-space: pre-wrap; color: #fca5a5; }
+    .shake { animation: sh .3s ease; }
+    @keyframes sh { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="title">OMEGA AI</div>
+      <div class="sub" id="sub">Комната: general · Сообщений: 0</div>
+    </div>
+    <div class="row">
+      <span class="sub" id="roleBadge">USER</span>
+      <button type="button" id="btnGuide">Обучение</button>
+      <button type="button" id="btnPanel">Панель</button>
+    </div>
+  </header>
+
+  <div class="bar">
+    <select id="voice">
+      <option value="child">Голос: Маленький</option>
+      <option value="female">Голос: Женский</option>
+      <option value="male">Голос: Мужской</option>
+    </select>
+    <select id="mode">
+      <option value="normal">Режим: Обычный</option>
+      <option value="roast">Режим: Дерзкий</option>
+      <option value="teacher">Режим: Учитель</option>
+      <option value="coder">Режим: Кодер</option>
+    </select>
+    <button type="button" id="btnTts">🔊 ВКЛ</button>
+    <button type="button" class="vip" id="btnVip">VIP 3V</button>
+    <button type="button" data-trick="dice">🎲</button>
+    <button type="button" data-trick="fortune">🎱</button>
+    <button type="button" data-trick="coin">🪙</button>
+    <button type="button" data-trick="shake">⚡</button>
+    <button type="button" id="btnStop">🧹</button>
+    <button type="button" id="btnClear">🗑️</button>
+  </div>
+
+  <div id="chat"></div>
+
+  <div class="quick">
+    <button type="button" data-q="Разбери это фото кратко">🔍 Разбор фото</button>
+    <button type="button" data-q="Найди баг и исправь">🛠 Найти баг</button>
+    <button type="button" data-q="Придумай статус">😂 Статус</button>
+    <button type="button" data-q="План из 3 шагов">📋 План</button>
+  </div>
+
+  <div id="strip" class="hidden"></div>
+
+  <form id="form">
+    <input type="file" id="photoInput" accept="image/*" capture="environment" multiple class="hidden" />
+    <button type="button" id="btnPhoto">📷</button>
+    <button type="button" id="btnMic">🎤</button>
+    <input id="input" placeholder="Напиши сообщение..." autocomplete="off" />
+    <button type="submit" class="accent" id="btnSend">Отправить</button>
+  </form>
+
+  <div class="modal hidden" id="guideModal">
+    <div class="box">
+      <div class="row" style="justify-content:space-between"><strong>Обучение</strong><button type="button" id="closeGuide">✕</button></div>
+      <div class="sub" style="line-height:1.5">• Код владельца: <b>989898</b> (закрепляется за первым устройством в этом браузере).<br>• Слово <b>фіфіфів</b> — подсказка про секретный код без выдачи самого кода.<br>• 📷 — фото с автосжатием, 🎲/🎱/🪙/⚡ — приколы, команды: «очисти чат», «стоп».</div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="panelModal">
+    <div class="box">
+      <div class="row" style="justify-content:space-between"><strong id="panelTitle">Панель</strong><button type="button" id="closePanel">✕</button></div>
+      <label class="sub">Имя</label><input id="fName" />
+      <label class="sub">Комната</label><input id="fRoom" />
+      <div id="ownerBox" class="hidden" style="display:flex;flex-direction:column;gap:8px">
+        <label class="sub">Gemini API ключ</label><input id="fKey" type="password" placeholder="AIza..." />
+        <label class="sub">Модель</label><input id="fModel" value="gemini-2.5-flash" />
+        <label class="sub">Системный промпт</label><textarea id="fSys"></textarea>
+        <button type="button" id="btnTest">Тест ключа</button>
+      </div>
+      <div class="row">
+        <button type="button" class="accent" id="btnSave">Сохранить</button>
+        <button type="button" class="danger" id="btnLogout">Выйти из роли</button>
+      </div>
+      <label class="sub">Ошибки</label>
+      <div class="logs" id="logs">Ошибок нет.</div>
+    </div>
+  </div>
+
+  <script>
+    const OWNER_CODES = ["989898", "6926354753"];
+    const VIP_CODE = "OMEGA-VIP-3V";
+    const mem = new Map();
+    const getS = (k, d = "") => { try { const v = localStorage.getItem(k); return v ?? mem.get(k) ?? d; } catch { return mem.get(k) ?? d; } };
+    const setS = (k, v) => { mem.set(k, String(v)); try { localStorage.setItem(k, String(v)); } catch {} };
+
+    const devId = getS("omega_dev") || (() => { const id = "d_" + Math.random().toString(36).slice(2, 10); setS("omega_dev", id); return id; })();
+    let ownerDev = getS("omega_owner_dev", "");
+    let role = getS("omega_role", "USER");
+    let apiKey = getS("omega_key", "");
+    let model = getS("omega_model", "gemini-2.5-flash") || "gemini-2.5-flash";
+    let room = getS("omega_room", "general") || "general";
+    let senderName = getS("omega_name", "Участник") || "Участник";
+    let sysPrompt = getS("omega_sys", "Отвечай кратко и по делу.");
+    let tts = getS("omega_tts", "1") !== "0";
+    let vip = getS("omega_vip", "0") === "1";
+    let count = 0;
+    let photos = [];
+    let busy = false;
+    const errors = [];
+
+    const $ = (id) => document.getElementById(id);
+    const isOwner = () => role === "OWNER" && ownerDev === devId;
+
+    function logErr(msg) {
+      errors.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);
+      $("logs").textContent = errors.slice(0, 50).join("\n") || "Ошибок нет.";
+    }
+    window.onerror = (m) => logErr("JS: " + m);
+    window.onunhandledrejection = (e) => logErr("Promise: " + (e.reason?.message || e.reason));
+
+    function syncHeader() {
+      $("sub").textContent = `Комната: ${room} · Сообщений: ${count}`;
+      $("roleBadge").textContent = isOwner() ? "OWNER" : (vip ? "VIP 3V" : role);
+      $("btnTts").textContent = tts ? "🔊 ВКЛ" : "🔇 ВЫКЛ";
+      $("ownerBox").classList.toggle("hidden", !isOwner());
+      $("panelTitle").textContent = isOwner() ? "Панель OWNER" : "Панель";
+    }
+
+    function addMsg(kind, text, imgs = []) {
+      const d = document.createElement("div");
+      d.className = "msg " + kind;
+      imgs.forEach((src) => { const im = document.createElement("img"); im.src = src; d.appendChild(im); });
+      d.appendChild(document.createTextNode(text));
+      $("chat").appendChild(d);
+      $("chat").scrollTop = $("chat").scrollHeight;
+      if (kind !== "meta") count++;
+      syncHeader();
+      return d;
+    }
+
+    function speak(text) {
+      if (!tts || !("speechSynthesis" in window)) return;
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(String(text).slice(0, 300));
+        u.lang = "ru-RU";
+        const v = $("voice").value;
+        u.pitch = v === "child" ? 1.6 : v === "female" ? 1.2 : 0.75;
+        speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    function localFallback(text) {
+      const t = text.toLowerCase();
+      if (t.includes("фіфіфів")) return "Секретный код не выдам 😉 Подсказка: он шестизначный, вводи в «Панель».";
+      if (t.includes("привет") || t.includes("ку")) return "Привет! Я на связи. Можешь задать вопрос или в «Панель» (989898) подключить Gemini API.";
+      return `Принято: «${text}». Для полноценного ответа от Gemini открой «Панель» → код 989898 → вставь API-ключ.`;
+    }
+
+    async function askGemini(text, imgs) {
+      const parts = [{ text: text || "Что на фото?" }];
+      imgs.forEach((p) => parts.push({ inlineData: { mimeType: p.mime, data: p.b64 } }));
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sysPrompt + " Режим: " + $("mode").value }] },
+          contents: [{ role: "user", parts }]
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error?.message || "HTTP " + res.status);
+      return data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "Пустой ответ.";
+    }
+
+    // Старт сразу, без блокировок
+    syncHeader();
+    addMsg("bot", "OMEGA AI запущен. Пиши сообщение — отвечу сразу (локально или через Gemini API).");
+
+    $("btnGuide").onclick = () => $("guideModal").classList.remove("hidden");
+    $("closeGuide").onclick = () => $("guideModal").classList.add("hidden");
+    $("closePanel").onclick = () => $("panelModal").classList.add("hidden");
+
+    $("btnPanel").onclick = () => {
+      if (!isOwner()) {
+        const code = prompt("Введите код владельца:");
+        if (code === null) return;
+        if (OWNER_CODES.includes(code.trim())) {
+          if (!ownerDev || ownerDev === devId) {
+            ownerDev = devId; setS("omega_owner_dev", ownerDev);
+            role = "OWNER"; setS("omega_role", role);
+            addMsg("meta", "Владелец закреплён за этим устройством.");
+          } else {
+            alert("Владелец уже закреплён за другим устройством.");
+            return;
+          }
+        } else {
+          alert("Неверный код.");
+          return;
+        }
+      }
+      $("fName").value = senderName;
+      $("fRoom").value = room;
+      $("fKey").value = apiKey;
+      $("fModel").value = model;
+      $("fSys").value = sysPrompt;
+      syncHeader();
+      $("panelModal").classList.remove("hidden");
+    };
+
+    $("btnSave").onclick = () => {
+      senderName = $("fName").value.trim() || "Участник"; setS("omega_name", senderName);
+      room = $("fRoom").value.trim() || "general"; setS("omega_room", room);
+      if (isOwner()) {
+        apiKey = $("fKey").value.trim(); setS("omega_key", apiKey);
+        model = $("fModel").value.trim() || "gemini-2.5-flash"; setS("omega_model", model);
+        sysPrompt = $("fSys").value.trim(); setS("omega_sys", sysPrompt);
+      }
+      syncHeader();
+      addMsg("meta", "Сохранено.");
+    };
+
+    $("btnTest").onclick = async () => {
+      if (!isOwner()) return;
+      apiKey = $("fKey").value.trim(); setS("omega_key", apiKey);
+      try {
+        const r = await askGemini("Ответь одним словом: ОК", []);
+        addMsg("meta", "Тест ключа: " + r);
+      } catch (e) {
+        logErr("Test: " + e.message);
+        alert("Ошибка ключа: " + e.message);
+      }
+    };
+
+    $("btnLogout").onclick = () => { role = "USER"; setS("omega_role", role); $("panelModal").classList.add("hidden"); syncHeader(); };
+    $("btnTts").onclick = () => { tts = !tts; setS("omega_tts", tts ? "1" : "0"); if (!tts) speechSynthesis?.cancel(); syncHeader(); };
+    $("btnStop").onclick = () => speechSynthesis?.cancel();
+    $("btnClear").onclick = () => { $("chat").innerHTML = ""; count = 0; syncHeader(); };
+    $("btnVip").onclick = () => { if (prompt("Промокод:") === VIP_CODE) { vip = true; setS("omega_vip", "1"); syncHeader(); addMsg("meta", "VIP 3V активирован."); } };
+
+    document.querySelectorAll("[data-trick]").forEach((b) => b.onclick = () => {
+      const t = b.dataset.trick;
+      if (t === "dice") addMsg("meta", "🎲 " + (Math.floor(Math.random() * 6) + 1));
+      if (t === "coin") addMsg("meta", "🪙 " + (Math.random() < 0.5 ? "Орёл" : "Решка"));
+      if (t === "fortune") addMsg("meta", "🎱 " + ["Да.", "Нет.", "Попробуй позже.", "Точно да."][Math.floor(Math.random() * 4)]);
+      if (t === "shake") { document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake"); }
+    });
+
+    document.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => { $("input").value = b.dataset.q; $("input").focus(); });
+
+    $("btnPhoto").onclick = () => $("photoInput").click();
+    $("photoInput").onchange = async () => {
+      for (const f of Array.from($("photoInput").files || [])) {
+        const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+        const img = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = url; });
+        const c = document.createElement("canvas");
+        const m = 1024, s = Math.max(img.width, img.height);
+        c.width = s > m ? Math.round(img.width * m / s) : img.width;
+        c.height = s > m ? Math.round(img.height * m / s) : img.height;
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        const out = c.toDataURL("image/jpeg", 0.8);
+        photos.push({ mime: "image/jpeg", b64: out.split(",")[1], url: out });
+      }
+      $("photoInput").value = "";
+      $("strip").innerHTML = photos.map((p) => `<img src="${p.url}" />`).join("");
+      $("strip").classList.toggle("hidden", !photos.length);
+    };
+
+    $("btnMic").onclick = () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert("Голос не поддерживается.");
+      const rec = new SR(); rec.lang = "ru-RU";
+      rec.onresult = (e) => { $("input").value = e.results[0][0].transcript; $("form").requestSubmit(); };
+      rec.start();
+    };
+
+    $("form").onsubmit = async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const text = $("input").value.trim();
+      const batch = photos.slice();
+      if (!text && !batch.length) return;
+      $("input").value = ""; photos = []; $("strip").innerHTML = ""; $("strip").classList.add("hidden");
+
+      const low = text.toLowerCase();
+      if (low === "очисти чат") { $("chat").innerHTML = ""; count = 0; syncHeader(); return; }
+      if (low === "стоп") { speechSynthesis?.cancel(); addMsg("meta", "Стоп."); return; }
+
+      addMsg("user", text || "Фото", batch.map((p) => p.url));
+
+      if (!apiKey || low.includes("фіфіфів")) {
+        const reply = localFallback(text || "фото");
+        addMsg("bot", reply);
+        speak(reply);
+        return;
+      }
+
+      busy = true; $("btnSend").disabled = true;
+      const wait = addMsg("meta", "Думаю...");
+      try {
+        const reply = await askGemini(text, batch);
+        wait.remove();
+        addMsg("bot", reply);
+        speak(reply);
+      } catch (err) {
+        wait.remove();
+        logErr("API: " + err.message);
+        addMsg("bot", "Ошибка API: " + err.message);
+      } finally {
+        busy = false; $("btnSend").disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
