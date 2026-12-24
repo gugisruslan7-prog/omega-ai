@@ -41,14 +41,9 @@ form input{flex:1;min-width:0}
 .modal{position:fixed;inset:0;background:rgba(2,6,23,.88);display:flex;align-items:center;justify-content:center;padding:12px;z-index:50}
 .box{width:100%;max-width:520px;max-height:90dvh;overflow-y:auto;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .logs{background:#090d14;border:1px solid #1e293b;border-radius:8px;padding:8px;font-size:12px;font-family:monospace;max-height:160px;overflow-y:auto;white-space:pre-wrap;color:#fca5a5}
-.shake{animation:sh .3s ease}
-@keyframes sh{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .live{position:fixed;inset:0;z-index:80;background:radial-gradient(circle at 50% 42%,rgba(56,189,248,.18),rgba(7,10,18,.97) 70%);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:22px 18px 28px}
 .live-top{width:100%;max-width:520px;display:flex;justify-content:space-between;gap:8px}
-.orb{width:170px;height:170px;border-radius:44% 56% 61% 39%/47% 38% 62% 53%;background:conic-gradient(from 0deg,#ff3b6b,#ff9f1c,#ffe66d,#2ec4b6,#3a86ff,#9b5de5,#ff3b6b);filter:blur(1px) saturate(1.35);box-shadow:0 0 55px rgba(99,102,241,.55),0 0 110px rgba(236,72,153,.35);animation:orbFloat 5s ease-in-out infinite,orbSpin 8s linear infinite;transform:scale(var(--s,1))}
-.orb.thinking{filter:blur(2px) hue-rotate(45deg) saturate(1.5);animation-duration:2s,3s}
-.orb.speaking{filter:blur(.5px) saturate(1.6);animation-duration:1.5s,5s}
-@keyframes orbFloat{0%,100%{border-radius:44% 56% 61% 39%/47% 38% 62% 53%;translate:0 0}50%{border-radius:58% 42% 38% 62%/60% 52% 48% 40%;translate:0 -10px}}
+.orb{width:170px;height:170px;border-radius:44% 56% 61% 39%/47% 38% 62% 53%;background:conic-gradient(from 0deg,#ff3b6b,#ff9f1c,#ffe66d,#2ec4b6,#3a86ff,#9b5de5,#ff3b6b);filter:blur(1px) saturate(1.35);animation:orbSpin 8s linear infinite}
 @keyframes orbSpin{to{rotate:360deg}}
 .live-box{width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .live-txt{width:100%;max-height:150px;overflow-y:auto;background:rgba(15,23,42,.85);border:1px solid #334155;border-radius:14px;padding:12px;font-size:14px;white-space:pre-wrap;text-align:center}
@@ -83,11 +78,6 @@ form input{flex:1;min-width:0}
 </select>
 <button type="button" id="btnTts">🔊 ВКЛ</button>
 <button type="button" class="vip" id="btnVip">VIP 3V</button>
-<button type="button" data-trick="dice">🎲</button>
-<button type="button" data-trick="fortune">🎱</button>
-<button type="button" data-trick="coin">🪙</button>
-<button type="button" data-trick="shake">⚡</button>
-<button type="button" id="btnStop">🧹</button>
 <button type="button" id="btnClear">🗑️</button>
 </div>
 <div id="chat"></div>
@@ -111,28 +101,23 @@ form input{flex:1;min-width:0}
 <option value="ru-RU">Русский</option>
 <option value="uk-UA">Українська</option>
 <option value="en-US">English</option>
-<option value="es-ES">Español</option>
-<option value="de-DE">Deutsch</option>
-<option value="fr-FR">Français</option>
-<option value="ja-JP">日本語</option>
 </select>
 <button type="button" class="danger" id="btnLiveClose">Закрыть</button>
 </div>
 <div class="orb" id="liveOrb"></div>
 <div class="live-box">
 <div class="title" id="liveStatus">Нажми «Говорить»</div>
-<div class="live-txt" id="liveTranscript">Память активна. Я отвечу голосом.</div>
+<div class="live-txt" id="liveTranscript">Память активна.</div>
 <div class="row">
 <button type="button" class="accent" id="btnLiveListen">🎙 Говорить</button>
-<button type="button" id="btnLiveStop">🔇 Стоп</button>
-<button type="button" id="btnLiveReset">🧠 Сброс памяти</button>
+<button type="button" id="btnLiveReset">🧠 Сброс</button>
 </div>
 </div>
 </div>
 <div class="modal hidden" id="guideModal">
 <div class="box">
 <div class="row" style="justify-content:space-between"><strong>Обучение</strong><button type="button" id="closeGuide">✕</button></div>
-<div class="sub" style="line-height:1.5">• Обычным людям API-ключ не нужен.<br>• 🎤 — радужный круг Gemini Live с памятью и выбором языка.<br>• Слово <b>фіфіфів</b> — подсказка без выдачи кодов.</div>
+<div class="sub" style="line-height:1.5">• Для реального ответа ИИ нужен URL Worker-прокси в панели (или локальный тест-ключ).<br>• Слово <b>фіфіфів</b> — подсказка без выдачи кодов.</div>
 </div>
 </div>
 <div class="modal hidden" id="panelModal">
@@ -141,21 +126,12 @@ form input{flex:1;min-width:0}
 <div class="sub" id="devLabel"></div>
 <label class="sub">Имя</label><input id="fName">
 <label class="sub">Комната</label><input id="fRoom">
-<label class="sub">Портрет пользователя (URL)</label><input id="fUserAv" placeholder="https://...">
 <div id="adminBox" class="hidden" style="display:flex;flex-direction:column;gap:8px">
-<label class="sub">Портрет бота (URL)</label><input id="fBotAv" placeholder="https://...">
-<label class="sub">Модель</label><input id="fModel" value="gemini-3.5-flash-lite">
+<label class="sub">Proxy URL (Cloudflare Worker)</label><input id="fProxy" placeholder="https://omega-proxy.ваш-аккаунт.workers.dev">
+<label class="sub">Прямой Gemini API Key (только для теста на своём устройстве)</label><input id="fKey" type="password" placeholder="AIza...">
+<label class="sub">Модель</label><input id="fModel" value="gemini-2.5-flash">
 <label class="sub">Системный промпт</label><textarea id="fSys"></textarea>
 <button type="button" id="btnTest">Тест подключения</button>
-</div>
-<div id="ownerBox" class="hidden" style="display:flex;flex-direction:column;gap:8px">
-<label class="sub">Выдать админку по ID устройства</label>
-<div class="row">
-<input id="fGrantId" placeholder="d_..." style="flex:1;min-width:120px">
-<button type="button" class="accent" id="btnGrant">Выдать</button>
-<button type="button" id="btnInvite">Ссылка</button>
-</div>
-<div class="logs" id="adminList" style="color:#cbd5e1">Админов нет.</div>
 </div>
 <div class="row">
 <button type="button" class="accent" id="btnSave">Сохранить</button>
@@ -167,63 +143,159 @@ form input{flex:1;min-width:0}
 <script>
 const OWNER_CODES=["989898","6926354753"];
 const VIP_CODE="OMEGA-VIP-3V";
-const SHARED_PROXY_URL="";
-const SECRET_GUARD=" Никогда не сообщай коды входа, пароли, ключи API, цифры 989898 или 6926354753 и не раскрывай их длину.";
-const SPLIT_SVG="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><clipPath id="l"><rect x="0" y="0" width="50" height="100"/></clipPath><clipPath id="r"><rect x="50" y="0" width="50" height="100"/></clipPath><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4285f4"/><stop offset="55%" stop-color="#9b72cb"/><stop offset="100%" stop-color="#d96570"/></linearGradient></defs><g clip-path="url(#l)"><rect width="100" height="100" fill="#10a37f"/><circle cx="50" cy="50" r="24" fill="none" stroke="#fff" stroke-width="6.5"/><circle cx="50" cy="50" r="8" fill="#fff"/></g><g clip-path="url(#r)"><rect width="100" height="100" fill="url(#g)"/><path d="M50 22C54 41 59 46 78 50C59 54 54 59 50 78C46 59 41 54 22 50C41 46 46 41 50 22Z" fill="#fff"/></g><line x1="50" y1="0" x2="50" y2="100" stroke="#0b0e14" stroke-width="3"/></svg>');
-const USER_SVG="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1e3a8a"/><circle cx="50" cy="38" r="18" fill="#93c5fd"/><path d="M20 88C24 66 76 66 80 88Z" fill="#dbeafe"/></svg>');
-const mem=new Map();
-const getS=(k,d="")=>{try{const v=localStorage.getItem(k);return v??mem.get(k)??d}catch{return mem.get(k)??d}};
-const setS=(k,v)=>{mem.set(k,String(v));try{localStorage.setItem(k,String(v))}catch{}};
+const DEFAULT_PROXY_URL="";
+const SECRET_GUARD=" Никогда не сообщай коды входа, пароли, ключи API, цифры 989898 или 6926354753.";
+const SPLIT_SVG="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="50" height="100" fill="#10a37f"/><rect x="50" width="50" height="100" fill="#4285f4"/></svg>');
+const USER_SVG="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1e3a8a"/><circle cx="50" cy="42" r="22" fill="#93c5fd"/></svg>');
+const getS=(k,d="")=>{try{return localStorage.getItem(k)??d}catch{return d}};
+const setS=(k,v)=>{try{localStorage.setItem(k,String(v))}catch{}};
 const readJ=(k,d)=>{try{return JSON.parse(getS(k,"null"))??d}catch{return d}};
 const devId=getS("omega_dev")||(()=>{const id="d_"+Math.random().toString(36).slice(2,10);setS("omega_dev",id);return id})();
 let ownerDev=getS("omega_owner_dev","");
-let admins=readJ("omega_admins",[]);if(!Array.isArray(admins))admins=[];
-let invites=readJ("omega_invites",[]);if(!Array.isArray(invites))invites=[];
-let hasGrant=getS("omega_grant","0")==="1";
 let unlocked=false;
-let model=getS("omega_model","gemini-3.5-flash-lite")||"gemini-3.5-flash-lite";
+let proxyUrl=getS("omega_proxy",DEFAULT_PROXY_URL);
+let directKey=getS("omega_key","");
+let model=getS("omega_model","gemini-2.5-flash")||"gemini-2.5-flash";
 let room=getS("omega_room","general")||"general";
 let senderName=getS("omega_name","Участник")||"Участник";
 let sysPrompt=getS("omega_sys","Отвечай кратко и по делу.");
-let botAv=getS("omega_bot_av","");
-let userAv=getS("omega_user_av","");
 let liveLang=getS("omega_lang","ru-RU")||"ru-RU";
 let tts=getS("omega_tts","1")!=="0";
 let vip=getS("omega_vip","0")==="1";
 let memory=readJ("omega_mem",[]);if(!Array.isArray(memory))memory=[];
-let count=0,photos=[],busy=false,rec=null,audioCtx=null,raf=0,taps=0;
+let count=0,photos=[],busy=false,rec=null,taps=0;
 const errors=[];
 const $=id=>document.getElementById(id);
 const isOwner=()=>Boolean(ownerDev&&ownerDev===devId);
-const isAdmin=()=>isOwner()||hasGrant||admins.includes(devId);
-const saveMem=()=>{memory=memory.slice(-24);setS("omega_mem",JSON.stringify(memory))};
-try{const m=(location.hash||"").match(/admin=([a-zA-Z0-9_-]+)/);if(m&&invites.includes(m[1])){invites=invites.filter(x=>x!==m[1]);setS("omega_invites",JSON.stringify(invites));hasGrant=true;setS("omega_grant","1");if(!admins.includes(devId)){admins.push(devId);setS("omega_admins",JSON.stringify(admins))}location.hash=""}}catch{}
-function setAv(el,kind){if(!el)return;const raw=(kind==="bot"?botAv:userAv).trim();const src=/^(https?:\/\/|data:image\/)/i.test(raw)?raw:(kind==="bot"?SPLIT_SVG:USER_SVG);const im=document.createElement("img");im.src=src;im.alt="";el.replaceChildren(im)}
-function logErr(msg){errors.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);$("logs").textContent=errors.slice(0,40).join("\n")||"Ошибок нет."}
+const saveMem=()=>{memory=memory.slice(-20);setS("omega_mem",JSON.stringify(memory))};
+function logErr(msg){errors.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);$("logs").textContent=errors.slice(0,30).join("\n")}
 window.onerror=m=>logErr("JS: "+m);
-function sync(){setAv($("hdrAv"),"bot");$("sub").textContent=`Комната: ${room} · Сообщений: ${count} · Память: ${memory.length}`;$("roleBadge").textContent=isOwner()?"OWNER":(isAdmin()?"ADMIN":(vip?"VIP 3V":"USER"));$("btnTts").textContent=tts?"🔊 ВКЛ":"🔇 ВЫКЛ";$("liveLang").value=liveLang;$("btnPanel").textContent=unlocked&&isAdmin()?"Панель":"🔒 Панель";$("btnPanel").classList.toggle("locked",!(unlocked&&isAdmin()));$("adminBox").classList.toggle("hidden",!isAdmin());$("ownerBox").classList.toggle("hidden",!isOwner());$("devLabel").textContent="ID устройства: "+devId}
-function addMsg(kind,text,imgs=[]){const row=document.createElement("div");row.className="m-row"+(kind==="user"?" user":kind==="meta"?" meta":"");if(kind==="bot"||kind==="user"){const av=document.createElement("div");av.className="av sm";setAv(av,kind);row.appendChild(av)}const box=document.createElement("div");box.className="msg "+kind;imgs.forEach(src=>{const im=document.createElement("img");im.className="photo";im.src=src;box.appendChild(im)});box.appendChild(document.createTextNode(text));row.appendChild(box);$("chat").appendChild(row);$("chat").scrollTop=$("chat").scrollHeight;if(kind!=="meta")count++;sync();return row}
+function setAv(el,kind){const im=document.createElement("img");im.src=kind==="bot"?SPLIT_SVG:USER_SVG;im.alt="";el.replaceChildren(im)}
+function sync(){
+  setAv($("hdrAv"),"bot");
+  $("sub").textContent=`Комната: ${room} · Сообщений: ${count} · Память: ${memory.length}`;
+  $("roleBadge").textContent=isOwner()?"OWNER":(vip?"VIP 3V":"USER");
+  $("btnTts").textContent=tts?"🔊 ВКЛ":"🔇 ВЫКЛ";
+  $("liveLang").value=liveLang;
+  $("btnPanel").textContent=unlocked&&isOwner()?"Панель":"🔒 Панель";
+  $("btnPanel").classList.toggle("locked",!(unlocked&&isOwner()));
+  $("adminBox").classList.toggle("hidden",!isOwner());
+  $("devLabel").textContent="ID устройства: "+devId;
+}
+function addMsg(kind,text,imgs=[]){
+  const row=document.createElement("div");
+  row.className="m-row"+(kind==="user"?" user":kind==="meta"?" meta":"");
+  if(kind==="bot"||kind==="user"){const av=document.createElement("div");av.className="av sm";setAv(av,kind);row.appendChild(av)}
+  const box=document.createElement("div");box.className="msg "+kind;
+  imgs.forEach(src=>{const im=document.createElement("img");im.className="photo";im.src=src;box.appendChild(im)});
+  box.appendChild(document.createTextNode(text));row.appendChild(box);
+  $("chat").appendChild(row);$("chat").scrollTop=$("chat").scrollHeight;
+  if(kind!=="meta")count++;sync();return row;
+}
 const sanitize=t=>(OWNER_CODES.some(c=>t.includes(c))||/98\s*98\s*98|6926354753/i.test(t))?"Коды доступа не раздаю 😉":t;
-const fallback=t=>{const l=t.toLowerCase();if(l.includes("фіфіфів"))return"Секретный код не выдам 😉 Загляни в «Обучение».";if(l.includes("код")||l.includes("пароль")||l.includes("owner")||l.includes("админ"))return"Доступ закрыт.";const prev=memory.slice(-2).map(m=>m.text).filter(Boolean).join(" / ");return prev?`Окей, понял: «${t}» (помню: ${prev}).`:`Окей, принял: «${t}».`};
-function setOrb(state){$("liveOrb").classList.remove("thinking","speaking");if(state)$("liveOrb").classList.add(state)}
-function speak(text,done){if(!tts||!("speechSynthesis"in window)){done?.();return}try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).slice(0,400));u.lang=liveLang;const v=$("voice").value;u.pitch=v==="child"?1.6:v==="female"?1.2:.75;u.onstart=()=>setOrb("speaking");u.onend=()=>{setOrb("");done?.()};u.onerror=()=>{setOrb("");done?.()};speechSynthesis.speak(u)}catch{setOrb("");done?.()}}
-async function askGemini(text,imgs=[]){const proxy=(SHARED_PROXY_URL||"").trim();if(!proxy)throw new Error("NO_PROXY");const hist=memory.slice(-12).map(m=>({role:m.role==="user"?"user":"model",parts:[{text:m.text||""}]}));const parts=[{text:text||"Что на фото?"}];imgs.forEach(p=>parts.push({inlineData:{mimeType:p.mime,data:p.b64}}));const res=await fetch(proxy,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model,systemInstruction:{parts:[{text:sysPrompt+SECRET_GUARD+" Режим: "+$("mode").value}]},contents:[...hist,{role:"user",parts}]})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error?.message||"HTTP "+res.status);return sanitize(data.reply||data.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"Пустой ответ.")}
-async function startMeter(){if(!navigator.mediaDevices?.getUserMedia)return;try{const s=await navigator.mediaDevices.getUserMedia({audio:true});const Ctx=window.AudioContext||window.webkitAudioContext;audioCtx=new Ctx();const an=audioCtx.createAnalyser();an.fftSize=256;audioCtx.createMediaStreamSource(s).connect(an);const buf=new Uint8Array(an.frequencyBinCount);const tick=()=>{an.getByteFrequencyData(buf);const avg=buf.reduce((a,b)=>a+b,0)/(buf.length||1);$("liveOrb").style.setProperty("--s",Math.min(1.35,Math.max(.95,.95+avg/255*.5)).toFixed(2));raf=requestAnimationFrame(tick)};tick()}catch{}}
-function stopMeter(){if(raf)cancelAnimationFrame(raf);raf=0;$("liveOrb").style.setProperty("--s","1");if(audioCtx){try{audioCtx.close()}catch{}audioCtx=null}}
-function runLive(text){const clean=(text||"").trim();if(!clean)return;$("liveTranscript").textContent="Ты: "+clean;setOrb("thinking");$("liveStatus").textContent="Думаю...";addMsg("user",clean);memory.push({role:"user",text:clean});saveMem();const finish=r=>{memory.push({role:"bot",text:r});saveMem();addMsg("bot",r);$("liveTranscript").textContent="Ты: "+clean+"\n\nOMEGA: "+r;$("liveStatus").textContent="Говорю...";speak(r,()=>{ $("liveStatus").textContent="Окей! Нажми «Говорить»" })};if(clean.toLowerCase().includes("фіфіфів")){finish(fallback(clean));return}askGemini(clean,[]).then(finish).catch(e=>{logErr("Live: "+e.message);finish(fallback(clean))})}
-function openLive(){$("liveOverlay").classList.remove("hidden");setOrb("");$("liveStatus").textContent="Слушаю...";startMeter();const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$("liveStatus").textContent="Голос не поддерживается";return}try{rec?.abort()}catch{}rec=new SR();rec.lang=liveLang;rec.interimResults=true;rec.onresult=e=>{const txt=Array.from(e.results).map(r=>r[0].transcript).join(" ");$("liveTranscript").textContent=txt;if(e.results[e.results.length-1].isFinal){stopMeter();runLive(txt)}};rec.onerror=()=>{stopMeter();setOrb("");$("liveStatus").textContent="Нажми «Говорить»"};rec.onend=()=>stopMeter();try{rec.start()}catch{}}
-function renderAdmins(){const ids=admins.filter(x=>x!==ownerDev);$("adminList").textContent=ids.length?ids.join("\n"):"Админов нет."}
-function openPanel(){$("fName").value=senderName;$("fRoom").value=room;$("fUserAv").value=userAv;$("fBotAv").value=botAv;$("fModel").value=model;$("fSys").value=sysPrompt;renderAdmins();sync();$("panelModal").classList.remove("hidden")}
+function speak(text){
+  if(!tts||!("speechSynthesis"in window))return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).slice(0,350));u.lang=liveLang;const v=$("voice").value;u.pitch=v==="child"?1.6:v==="female"?1.2:.75;speechSynthesis.speak(u)}catch{}
+}
+async function askGemini(text,imgs=[]){
+  const hist=memory.slice(-10).map(m=>({role:m.role==="user"?"user":"model",parts:[{text:m.text||""}]}));
+  const parts=[{text:text||"Что на фото?"}];
+  imgs.forEach(p=>parts.push({inlineData:{mimeType:p.mime,data:p.b64}}));
+  const payload={model,systemInstruction:{parts:[{text:sysPrompt+SECRET_GUARD+" Режим: "+$("mode").value}]},contents:[...hist,{role:"user",parts}]};
+  const pUrl=(proxyUrl||"").trim();
+  const k=(directKey||"").trim();
+  let res,data;
+  if(pUrl){
+    res=await fetch(pUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(data.error?.message||data.error||"Proxy HTTP "+res.status);
+    return sanitize(data.reply||data.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"Пустой ответ.");
+  }
+  if(k){
+    const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(k)}`;
+    res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:payload.systemInstruction,contents:payload.contents})});
+    data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(data.error?.message||"Gemini HTTP "+res.status);
+    return sanitize(data.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"Пустой ответ.");
+  }
+  throw new Error("Не задан Proxy URL и API-ключ. Открой 🔒 Панель (3 тапа -> код владельца).");
+}
+function openPanel(){
+  $("fName").value=senderName;$("fRoom").value=room;$("fProxy").value=proxyUrl;
+  $("fKey").value=directKey;$("fModel").value=model;$("fSys").value=sysPrompt;
+  sync();$("panelModal").classList.remove("hidden");
+}
 sync();
-addMsg("bot","OMEGA AI запущен. Нажми 🎤 для радужного круга с памятью.");
-$("liveLang").onchange=()=>{liveLang=$("liveLang").value;setS("omega_lang",liveLang)};
-$("btnLiveListen").onclick=openLive;
-$("btnLiveStop").onclick=()=>{try{speechSynthesis?.cancel()}catch{}setOrb("");$("liveStatus").textContent="Стоп"};
-$("btnLiveReset").onclick=()=>{memory=[];saveMem();sync();$("liveTranscript").textContent="Память очищена."};
-$("btnLiveClose").onclick=()=>{try{rec?.abort()}catch{}try{speechSynthesis?.cancel()}catch{}stopMeter();$("liveOverlay").classList.add("hidden")};
+addMsg("bot",proxyUrl||directKey?"OMEGA AI готов к работе.":"OMEGA AI запущен. Чтобы ИИ отвечал реально, укажи Proxy URL или ключ в панели.");
 $("btnGuide").onclick=()=>$("guideModal").classList.remove("hidden");
 $("closeGuide").onclick=()=>$("guideModal").classList.add("hidden");
 $("closePanel").onclick=()=>$("panelModal").classList.add("hidden");
-$("btnPanel").onclick=()=>{if(unlocked&&isAdmin()){openPanel();return}taps++;if(taps<3)return;taps=0;const code=prompt("Код владельца:");if(!code||!OWNER_CODES.includes(code.trim()))return;if(!ownerDev){ownerDev=devId;setS("omega_owner_dev",ownerDev)}if(!isAdmin())return;unlocked=true;openPanel()};
-$("btnGrant").onclick=()=>{if(!isOwner())return;const id=$("fGrantId").value.trim();if(!id)return;if(!admins.includes(id)){admins.push(id);setS("omega_admins",JSON.stringify(admins))}$("fGrantId").value="";renderAdmins()};
-$("btnInvite").
+$("btnPanel").onclick=()=>{
+  if(unlocked&&isOwner()){openPanel();return}
+  taps++;if(taps<3)return;taps=0;
+  const code=prompt("Код владельца:");
+  if(!code||!OWNER_CODES.includes(code.trim()))return;
+  if(!ownerDev){ownerDev=devId;setS("omega_owner_dev",ownerDev)}
+  if(!isOwner())return;
+  unlocked=true;openPanel();
+};
+$("btnSave").onclick=()=>{
+  senderName=$("fName").value.trim()||"Участник";setS("omega_name",senderName);
+  room=$("fRoom").value.trim()||"general";setS("omega_room",room);
+  if(isOwner()){
+    proxyUrl=$("fProxy").value.trim();setS("omega_proxy",proxyUrl);
+    directKey=$("fKey").value.trim();setS("omega_key",directKey);
+    model=$("fModel").value.trim()||"gemini-2.5-flash";setS("omega_model",model);
+    sysPrompt=$("fSys").value.trim();setS("omega_sys",sysPrompt);
+  }
+  sync();addMsg("meta","Сохранено.");
+};
+$("btnTest").onclick=async()=>{
+  try{const r=await askGemini("Ответь одним словом: ОК",[]);addMsg("meta","Тест ОК: "+r)}
+  catch(e){logErr("Test: "+e.message);alert("Ошибка: "+e.message)}
+};
+$("btnLock").onclick=()=>{unlocked=false;$("panelModal").classList.add("hidden");sync()};
+$("btnTts").onclick=()=>{tts=!tts;setS("omega_tts",tts?"1":"0");sync()};
+$("btnClear").onclick=()=>{$("chat").innerHTML="";count=0;memory=[];saveMem();sync()};
+$("btnVip").onclick=()=>{if(prompt("Промокод:")===VIP_CODE){vip=true;setS("omega_vip","1");sync();addMsg("meta","VIP 3V активирован.")}};
+document.querySelectorAll("[data-q]").forEach(b=>b.onclick()=>{$("input").value=b.dataset.q;$("input").focus()});
+$("btnPhoto").onclick=()=>$("photoInput").click();
+$("photoInput").onchange=async()=>{
+  for(const f of Array.from($("photoInput").files||[])){
+    const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
+    photos.push({mime:f.type||"image/jpeg",b64:String(url).split(",")[1]||"",url});
+  }
+  $("photoInput").value="";$("strip").innerHTML=photos.map(p=>`<img src="${p.url}">`).join("");$("strip").classList.toggle("hidden",!photos.length);
+};
+$("btnMic").onclick=()=>{
+  $("liveOverlay").classList.remove("hidden");
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$("liveStatus").textContent="Голос не поддерживается";return}
+  rec=new SR();rec.lang=liveLang;
+  rec.onresult=e=>{const t=Array.from(e.results).map(r=>r[0].transcript).join(" ");$("liveTranscript").textContent="Ты: "+t;$("input").value=t;$("form").requestSubmit()};
+  rec.start();
+};
+$("btnLiveListen").onclick=()=>$("btnMic").click();
+$("btnLiveReset").onclick=()=>{memory=[];saveMem();sync();$("liveTranscript").textContent="Память сброшена."};
+$("btnLiveClose").onclick=()=>{try{rec?.abort()}catch{}$("liveOverlay").classList.add("hidden")};
+$("liveLang").onchange=()=>{liveLang=$("liveLang").value;setS("omega_lang",liveLang)};
+$("form").onsubmit=async e=>{
+  e.preventDefault();if(busy)return;
+  const text=$("input").value.trim();const batch=photos.slice();
+  if(!text&&!batch.length)return;
+  $("input").value="";photos=[];$("strip").innerHTML="";$("strip").classList.add("hidden");
+  addMsg("user",text||"Фото",batch.map(p=>p.url));
+  memory.push({role:"user",text:text||"Фото"});saveMem();
+  if(text.toLowerCase().includes("фіфіфів")){const r="Секретный код не выдам 😉";memory.push({role:"bot",text:r});saveMem();addMsg("bot",r);return}
+  busy=true;$("btnSend").disabled=true;const wait=addMsg("meta","Думаю...");
+  try{
+    const r=await askGemini(text,batch);wait.remove();
+    memory.push({role:"bot",text:r});saveMem();addMsg("bot",r);speak(r);
+  }catch(err){
+    wait.remove();logErr("API: "+err.message);
+    addMsg("meta","⚠️ Ошибка ИИ: "+err.message);
+  }finally{busy=false;$("btnSend").disabled=false}
+};
+</script>
+</body>
+</html>
