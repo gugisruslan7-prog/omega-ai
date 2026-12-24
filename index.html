@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>OMEGA AI</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -99,10 +99,10 @@ form input{flex:1;min-width:0}
 </div>
 <div id="strip" class="hidden"></div>
 <form id="form">
-<input type="file" id="photoInput" accept="image/*" capture="environment" multiple class="hidden" />
+<input type="file" id="photoInput" accept="image/*" capture="environment" multiple class="hidden">
 <button type="button" id="btnPhoto">📷</button>
 <button type="button" id="btnMic">🎤</button>
-<input id="input" placeholder="Напиши сообщение..." autocomplete="off" />
+<input id="input" placeholder="Напиши сообщение..." autocomplete="off">
 <button type="submit" class="accent" id="btnSend">Отправить</button>
 </form>
 <div class="live hidden" id="liveOverlay">
@@ -139,19 +139,19 @@ form input{flex:1;min-width:0}
 <div class="box">
 <div class="row" style="justify-content:space-between"><strong>Панель</strong><button type="button" id="closePanel">✕</button></div>
 <div class="sub" id="devLabel"></div>
-<label class="sub">Имя</label><input id="fName" />
-<label class="sub">Комната</label><input id="fRoom" />
-<label class="sub">Портрет пользователя (URL)</label><input id="fUserAv" placeholder="https://..." />
+<label class="sub">Имя</label><input id="fName">
+<label class="sub">Комната</label><input id="fRoom">
+<label class="sub">Портрет пользователя (URL)</label><input id="fUserAv" placeholder="https://...">
 <div id="adminBox" class="hidden" style="display:flex;flex-direction:column;gap:8px">
-<label class="sub">Портрет бота (URL)</label><input id="fBotAv" placeholder="https://..." />
-<label class="sub">Модель</label><input id="fModel" value="gemini-3.5-flash-lite" />
+<label class="sub">Портрет бота (URL)</label><input id="fBotAv" placeholder="https://...">
+<label class="sub">Модель</label><input id="fModel" value="gemini-3.5-flash-lite">
 <label class="sub">Системный промпт</label><textarea id="fSys"></textarea>
 <button type="button" id="btnTest">Тест подключения</button>
 </div>
 <div id="ownerBox" class="hidden" style="display:flex;flex-direction:column;gap:8px">
 <label class="sub">Выдать админку по ID устройства</label>
 <div class="row">
-<input id="fGrantId" placeholder="d_..." style="flex:1;min-width:120px" />
+<input id="fGrantId" placeholder="d_..." style="flex:1;min-width:120px">
 <button type="button" class="accent" id="btnGrant">Выдать</button>
 <button type="button" id="btnInvite">Ссылка</button>
 </div>
@@ -225,4 +225,5 @@ $("btnGuide").onclick=()=>$("guideModal").classList.remove("hidden");
 $("closeGuide").onclick=()=>$("guideModal").classList.add("hidden");
 $("closePanel").onclick=()=>$("panelModal").classList.add("hidden");
 $("btnPanel").onclick=()=>{if(unlocked&&isAdmin()){openPanel();return}taps++;if(taps<3)return;taps=0;const code=prompt("Код владельца:");if(!code||!OWNER_CODES.includes(code.trim()))return;if(!ownerDev){ownerDev=devId;setS("omega_owner_dev",ownerDev)}if(!isAdmin())return;unlocked=true;openPanel()};
-$("btnGrant").onclick=()=>{if(!isOwner())return;const id=$("fGrantId").value.trim();if(!id)return;if(!admins.includes(id)){admins.push(id);setS("omega_admins",JSON.stringify(admins))}$("fGrantId").value="";renderAdmins
+$("btnGrant").onclick=()=>{if(!isOwner())return;const id=$("fGrantId").value.trim();if(!id)return;if(!admins.includes(id)){admins.push(id);setS("omega_admins",JSON.stringify(admins))}$("fGrantId").value="";renderAdmins()};
+$("btnInvite").
