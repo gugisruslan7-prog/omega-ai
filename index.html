@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0e14" />
+  <meta name="omega-worker-url" content="" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>OMEGA AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0e14;
+      color: #f1f5f9;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+    header {
+      padding: 12px 14px;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #0f141e;
+    }
+    .brand {
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      user-select: none;
+      cursor: pointer;
+    }
+    .role-badge {
+      font-size: 12px;
+      color: #94a3b8;
+      padding: 3px 8px;
+      border: 1px solid #243247;
+      border-radius: 999px;
+      background: #131c2b;
+    }
+    .toolbar {
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      border-bottom: 1px solid #1e293b;
+      background: #0d121b;
+    }
+    select, button, input, textarea {
+      background: #161f2e;
+      color: #f1f5f9;
+      border: 1px solid #2b3a52;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    button { cursor: pointer; }
+    button:active { transform: scale(0.98); }
+    .badge-vip {
+      background: #b45309;
+      border-color: #f59e0b;
+      color: #fffbeb;
+      font-weight: 600;
+    }
+    .hidden { display: none !important; }
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 88%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      background: #161f2e;
+      border: 1px solid #243247;
+      word-break: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #1d4ed8;
+      border-color: #3b82f6;
+    }
+    .msg.meta {
+      align-self: center;
+      font-size: 12px;
+      color: #94a3b8;
+      background: transparent;
+      border: none;
+      padding: 4px 8px;
+    }
+    .msg-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .msg-actions button {
+      padding: 4px 8px;
+      font-size: 12px;
+      border-radius: 8px;
+      background: #0f172a;
+    }
+    .composer {
+      padding: 10px 12px;
+      border-top: 1px solid #1e293b;
+      display: flex;
+      gap: 8px;
+      background: #0f141e;
+    }
+    .composer input { flex: 1; min-width: 0; }
+    .send { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
+    .danger { background: #7f1d1d; border-color: #ef4444; }
+    .panel {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .panel-card {
+      width: 100%;
+      max-width: 460px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    label { font-size: 12px; color: #94a3b8; }
+    textarea { min-height: 84px; resize: vertical; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand" id="brandTitle" title="5 нажатий для входа создателя">OMEGA AI</div>
+    <div class="role-badge" id="roleLabel">USER</div>
+  </header>
+
+  <div class="toolbar">
+    <select id="voicePreset">
+      <option value="child">Голос: Маленький</option>
+      <option value="female">Голос: Женский</option>
+      <option value="male">Голос: Мужской</option>
+    </select>
+    <button id="ttsToggle" type="button">🔊 ВКЛ</button>
+    <button id="vipBtn" class="badge-vip" type="button">PRO / VIP 3V</button>
+    <button id="stopSpeakBtn" type="button" title="Остановить голос">🧹</button>
+    <button id="settingsBtn" class="hidden" type="button" title="Настройки создателя">⚙️</button>
+    <button id="resetChatBtn" type="button" title="Очистить чат">🗑️</button>
+  </div>
+
+  <div id="chat"></div>
+
+  <form class="composer" id="form">
+    <button id="micBtn" type="button" title="Голосовой ввод">🎤</button>
+    <input id="input" placeholder="Напиши или надиктуй сообщение..." autocomplete="off" />
+    <button class="send" type="submit">Отправить</button>
+  </form>
+
+  <div class="panel hidden" id="settingsPanel">
+    <div class="panel-card">
+      <strong>Панель создателя (скрыта от пользователей)</strong>
+
+      <label for="workerInput">HTTPS URL сервера / Cloudflare Worker</label>
+      <input id="workerInput" placeholder="https://.../chat" />
+
+      <label for="creatorSecretInput">Серверный ключ создателя (опционально)</label>
+      <input id="creatorSecretInput" type="password" placeholder="Совпадает с CREATOR_SECRET в Worker" />
+
+      <label for="modelInput">Модель</label>
+      <input id="modelInput" placeholder="gemini-3.5-flash-lite" />
+
+      <label for="modeSelect">Режим</label>
+      <select id="modeSelect">
+        <option value="chat">Обычный чат</option>
+        <option value="code">Код / Luau</option>
+        <option value="audit">Аудит</option>
+      </select>
+
+      <label for="systemPromptInput">Системная инструкция создателя</label>
+      <textarea id="systemPromptInput" placeholder="Дополнительные правила для ответов..."></textarea>
+
+      <div class="row">
+        <button id="exportBtn" type="button">Экспорт JSON</button>
+        <button id="lockCreatorBtn" class="danger" type="button">Выйти из создателя</button>
+        <button id="closePanelBtn" type="button">Закрыть</button>
+        <button id="saveSettingsBtn" class="send" type="button">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+    const CREATOR_UNLOCK_CODE = "6926354753";
+    const VIP_CODE = "OMEGA-VIP-3V";
+
+    const STORAGE_KEYS = {
+      workerUrl: "omega_worker_url",
+      creatorSecret: "omega_creator_secret",
+      model: "omega_model",
+      mode: "omega_mode",
+      systemPrompt: "omega_system_prompt",
+      voicePreset: "omega_voice_preset",
+      ttsEnabled: "omega_tts_enabled",
+      isCreator: "omega_is_creator",
+      vip: "omega_vip",
+      history: "omega_history"
+    };
+
+    const metaWorkerUrl =
+      document.querySelector('meta[name="omega-worker-url"]')?.content?.trim() || "";
+
+    const state = {
+      workerUrl: localStorage.getItem(STORAGE_KEYS.workerUrl) || metaWorkerUrl,
+      creatorSecret: localStorage.getItem(STORAGE_KEYS.creatorSecret) || "",
+      model: localStorage.getItem(STORAGE_KEYS.model) || DEFAULT_MODEL,
+      mode: localStorage.getItem(STORAGE_KEYS.mode) || "chat",
+      systemPrompt: localStorage.getItem(STORAGE_KEYS.systemPrompt) || "",
+      voicePreset: localStorage.getItem(STORAGE_KEYS.voicePreset) || "child",
+      ttsEnabled: localStorage.getItem(STORAGE_KEYS.ttsEnabled) !== "0",
+      isCreator: localStorage.getItem(STORAGE_KEYS.isCreator) === "1",
+      vip: localStorage.getItem(STORAGE_KEYS.vip) === "1",
+      history: loadHistory(),
+      busy: false
+    };
+
+    function loadHistory() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.history) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory() {
+      localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(state.history.slice(-40)));
+    }
+
+    const els = {
+      brandTitle: document.getElementById("brandTitle"),
+      roleLabel: document.getElementById("roleLabel"),
+      voicePreset: document.getElementById("voicePreset"),
+      ttsToggle: document.getElementById("ttsToggle"),
+      vipBtn: document.getElementById("vipBtn"),
+      stopSpeakBtn: document.getElementById("stopSpeakBtn"),
+      settingsBtn: document.getElementById("settingsBtn"),
+      resetChatBtn: document.getElementById("resetChatBtn"),
+      chat: document.getElementById("chat"),
+      form: document.getElementById("form"),
+      input: document.getElementById("input"),
+      micBtn: document.getElementById("micBtn"),
+      settingsPanel: document.getElementById("settingsPanel"),
+      workerInput: document.getElementById("workerInput"),
+      creatorSecretInput: document.getElementById("creatorSecretInput"),
+      modelInput: document.getElementById("modelInput"),
+      modeSelect: document.getElementById("modeSelect"),
+      systemPromptInput: document.getElementById("systemPromptInput"),
+      exportBtn: document.getElementById("exportBtn"),
+      lockCreatorBtn: document.getElementById("lockCreatorBtn"),
+      closePanelBtn: document.getElementById("closePanelBtn"),
+      saveSettingsBtn: document.getElementById("saveSettingsBtn")
+    };
+
+    function syncUI() {
+      els.voicePreset.value = state.voicePreset;
+      els.ttsToggle.textContent = state.ttsEnabled ? "🔊 ВКЛ" : "🔇 ВЫКЛ";
+      els.settingsBtn.classList.toggle("hidden", !state.isCreator);
+      els.roleLabel.textContent = state.isCreator ? "CREATOR" : (state.vip ? "VIP 3V" : "USER");
+    }
+
+    function renderMessage(text, role = "bot") {
+      const div = document.createElement("div");
+      div.className = "msg" + (role === "user" ? " user" : role === "meta" ? " meta" : "");
+      const textNode = document.createElement("div");
+      textNode.textContent = text;
+      div.appendChild(textNode);
+
+      if (role === "bot") {
+        const actions = document.createElement("div");
+        actions.className = "msg-actions";
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.textContent = "Копировать";
+        copyBtn.onclick = () => navigator.clipboard?.writeText(text).catch(() => {});
+
+        const speakBtn = document.createElement("button");
+        speakBtn.type = "button";
+        speakBtn.textContent = "Озвучить";
+        speakBtn.onclick = () => speak(text, true);
+
+        actions.append(copyBtn, speakBtn);
+        div.appendChild(actions);
+      }
+
+      els.chat.appendChild(div);
+      els.chat.scrollTop = els.chat.scrollHeight;
+      return div;
+    }
+
+    function renderAllHistory() {
+      els.chat.innerHTML = "";
+      if (!state.history.length) {
+        renderMessage("Голосовой ассистент готов. Выбери голос (Женский / Мужской / Маленький) и говори или пиши.", "bot");
+        return;
+      }
+      for (const item of state.history) {
+        renderMessage(item.text, item.role === "user" ? "user" : "bot");
+      }
+    }
+
+    function speak(text, force = false) {
+      if (!("speechSynthesis" in window)) return;
+      if (!force && !state.ttsEnabled) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ru-RU";
+      if (state.voicePreset === "child") { u.pitch = 1.6; u.rate = 1.08; }
+      else if (state.voicePreset === "female") { u.pitch = 1.2; u.rate = 1.0; }
+      else { u.pitch = 0.75; u.rate = 0.96; }
+      speechSynthesis.speak(u);
+    }
+
+    function handleLocalCommand(raw) {
+      const cmd = raw.toLowerCase().trim();
+      if (cmd === "очисти чат" || cmd === "очистить чат") {
+        state.history = [];
+        saveHistory();
+        renderAllHistory();
+        return true;
+      }
+      if (cmd === "стоп" || cmd === "тихо") {
+        speechSynthesis?.cancel();
+        renderMessage("Озвучка остановлена.", "meta");
+        return true;
+      }
+      if (cmd === "голос маленький") { state.voicePreset = "child"; localStorage.setItem(STORAGE_KEYS.voicePreset, "child"); syncUI(); renderMessage("Голос: Маленький", "meta"); return true; }
+      if (cmd === "голос женский") { state.voicePreset = "female"; localStorage.setItem(STORAGE_KEYS.voicePreset, "female"); syncUI(); renderMessage("Голос: Женский", "meta"); return true; }
+      if (cmd === "голос мужской") { state.voicePreset = "male"; localStorage.setItem(STORAGE_KEYS.voicePreset, "male"); syncUI(); renderMessage("Голос: Мужской", "meta"); return true; }
+      return false;
+    }
+
+    let brandTaps = 0;
+    let tapTimer = null;
+    els.brandTitle.addEventListener("click", () => {
+      brandTaps++;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { brandTaps = 0; }, 1600);
+      if (brandTaps >= 5) {
+        brandTaps = 0;
+        const code = prompt("Код создателя:");
+        if (code === CREATOR_UNLOCK_CODE) {
+          state.isCreator = true;
+          localStorage.setItem(STORAGE_KEYS.isCreator, "1");
+          syncUI();
+          renderMessage("Режим создателя открыт.", "meta");
+        }
+      }
+    });
+
+    els.settingsBtn.addEventListener("click", () => {
+      els.workerInput.value = state.workerUrl;
+      els.creatorSecretInput.value = state.creatorSecret;
+      els.modelInput.value = state.model;
+      els.modeSelect.value = state.mode;
+      els.systemPromptInput.value = state.systemPrompt;
+      els.settingsPanel.classList.remove("hidden");
+    });
+
+    els.closePanelBtn.addEventListener("click", () => els.settingsPanel.classList.add("hidden"));
+
+    els.lockCreatorBtn.addEventListener("click", () => {
+      state.isCreator = false;
+      localStorage.removeItem(STORAGE_KEYS.isCreator);
+      els.settingsPanel.classList.add("hidden");
+      syncUI();
+      renderMessage("Панель создателя скрыта.", "meta");
+    });
+
+    els.saveSettingsBtn.addEventListener("click", () => {
+      state.workerUrl = els.workerInput.value.trim();
+      state.creatorSecret = els.creatorSecretInput.value.trim();
+      state.model = els.modelInput.value.trim() || DEFAULT_MODEL;
+      state.mode = els.modeSelect.value;
+      state.systemPrompt = els.systemPromptInput.value;
+      localStorage.setItem(STORAGE_KEYS.workerUrl, state.workerUrl);
+      localStorage.setItem(STORAGE_KEYS.creatorSecret, state.creatorSecret);
+      localStorage.setItem(STORAGE_KEYS.model, state.model);
+      localStorage.setItem(STORAGE_KEYS.mode, state.mode);
+      localStorage.setItem(STORAGE_KEYS.systemPrompt, state.systemPrompt);
+      els.settingsPanel.classList.add("hidden");
+      renderMessage("Настройки создателя сохранены.", "meta");
+    });
+
+    els.exportBtn.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state.history, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "omega-ai-chat.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    els.voicePreset.addEventListener("change", (e) => {
+      state.voicePreset = e.target.value;
+      localStorage.setItem(STORAGE_KEYS.voicePreset, state.voicePreset);
+    });
+
+    els.ttsToggle.addEventListener("click", () => {
+      state.ttsEnabled = !state.ttsEnabled;
+      localStorage.setItem(STORAGE_KEYS.ttsEnabled, state.ttsEnabled ? "1" : "0");
+      syncUI();
+      if (!state.ttsEnabled) speechSynthesis?.cancel();
+    });
+
+    els.vipBtn.addEventListener("click", () => {
+      if (state.vip) {
+        renderMessage("VIP 3V уже активен.", "meta");
+        return;
+      }
+      const code = prompt("Введите промокод:");
+      if (code === VIP_CODE) {
+        state.vip = true;
+        localStorage.setItem(STORAGE_KEYS.vip, "1");
+        syncUI();
+        renderMessage("VIP 3V активирован.", "meta");
+      }
+    });
+
+    els.stopSpeakBtn.addEventListener("click", () => speechSynthesis?.cancel());
+
+    els.resetChatBtn.addEventListener("click", () => {
+      state.history = [];
+      saveHistory();
+      renderAllHistory();
+    });
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRec && els.micBtn) {
+      const rec = new SpeechRec();
+      rec.lang = "ru-RU";
+      rec.interimResults = false;
+      rec.onresult = (ev) => {
+        const transcript = ev.results[0][0].transcript;
+        els.input.value = transcript;
+        els.form.requestSubmit();
+      };
+      els.micBtn.addEventListener("click", () => {
+        try { rec.start(); } catch {}
+      });
+    } else if (els.micBtn) {
+      els.micBtn.disabled = true;
+    }
+
+    els.form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (state.busy) return;
+      const text = els.input.value.trim();
+      if (!text) return;
+
+      els.input.value = "";
+      renderMessage(text, "user");
+      if (handleLocalCommand(text)) return;
+
+      state.history.push({ role: "user", text });
+      saveHistory();
+
+      state.busy = true;
+      const pending = renderMessage("Думаю...", "meta");
+
+      if (!state.workerUrl || !state.workerUrl.startsWith("https://")) {
+        pending.remove();
+        renderMessage(
+          "Сервер ещё не подключён. Открой режим создателя (5 тапов по OMEGA AI → 6926354753 → ⚙️) и укажи HTTPS-адрес Worker.",
+          "bot"
+        );
+        state.busy = false;
+        return;
+      }
+
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+
+        const headers = { "Content-Type": "application/json" };
+        if (state.isCreator && state.creatorSecret) {
+          headers["X-Creator-Secret"] = state.creatorSecret;
+        }
+
+        const res = await fetch(state.workerUrl, {
+          method: "POST",
+          headers,
+          signal: controller.signal,
+          body: JSON.stringify({
+            message: text,
+            model: state.model,
+            mode: state.mode,
+            vip: state.vip,
+            systemPrompt: state.isCreator ? state.systemPrompt : "",
+            history: state.history.slice(-12)
+          })
+        });
+        clearTimeout(timeout);
+
+        const data = await res.json();
+        pending.remove();
+
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+
+        const reply = data.reply || "Пустой ответ сервера.";
+        state.history.push({ role: "model", text: reply });
+        saveHistory();
+        renderMessage(reply, "bot");
+        speak(reply);
+      } catch (err) {
+        pending.remove();
+        renderMessage(`Ошибка связи с сервером: ${err.message || "проверь Worker URL"}`, "bot");
+      } finally {
+        state.busy = false;
+      }
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    syncUI();
+    renderAllHistory();
+  </script>
+</body>
+</html>
