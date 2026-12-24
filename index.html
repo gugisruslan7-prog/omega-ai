@@ -24,6 +24,7 @@ button{cursor:pointer}
 .danger{background:#7f1d1d;border-color:#ef4444}
 .locked{opacity:.6;border-style:dashed}
 .hidden{display:none!important}
+.admin-box{display:flex;flex-direction:column;gap:8px}
 #chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
 .m-row{display:flex;align-items:flex-end;gap:8px;max-width:92%}
 .m-row.user{align-self:flex-end;flex-direction:row-reverse}
@@ -55,7 +56,7 @@ form input{flex:1;min-width:0}
 <div class="av" id="hdrAv"></div>
 <div>
 <div class="title">OMEGA AI</div>
-<div class="sub" id="sub">Комната: general · Сообщений: 0</div>
+<div class="sub" id="sub">Комната: general · Сообщений: 0 · Память: 0</div>
 </div>
 </div>
 <div class="row">
@@ -126,7 +127,7 @@ form input{flex:1;min-width:0}
 <div class="sub" id="devLabel"></div>
 <label class="sub">Имя</label><input id="fName">
 <label class="sub">Комната</label><input id="fRoom">
-<div id="adminBox" class="hidden" style="display:flex;flex-direction:column;gap:8px">
+<div id="adminBox" class="admin-box hidden">
 <label class="sub">Proxy URL (Cloudflare Worker)</label><input id="fProxy" placeholder="https://omega-proxy.ваш-аккаунт.workers.dev">
 <label class="sub">Прямой Gemini API Key (только для теста на своём устройстве)</label><input id="fKey" type="password" placeholder="AIza...">
 <label class="sub">Модель</label><input id="fModel" value="gemini-2.5-flash">
@@ -169,7 +170,8 @@ const $=id=>document.getElementById(id);
 const isOwner=()=>Boolean(ownerDev&&ownerDev===devId);
 const saveMem=()=>{memory=memory.slice(-20);setS("omega_mem",JSON.stringify(memory))};
 function logErr(msg){errors.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);$("logs").textContent=errors.slice(0,30).join("\n")}
-window.onerror=m=>logErr("JS: "+m);
+window.addEventListener("error",e=>logErr("JS: "+(e.message||e)));
+window.addEventListener("unhandledrejection",e=>logErr("Promise: "+(e.reason?.message||e.reason||e)));
 function setAv(el,kind){const im=document.createElement("img");im.src=kind==="bot"?SPLIT_SVG:USER_SVG;im.alt="";el.replaceChildren(im)}
 function sync(){
   setAv($("hdrAv"),"bot");
@@ -180,7 +182,7 @@ function sync(){
   $("btnPanel").textContent=unlocked&&isOwner()?"Панель":"🔒 Панель";
   $("btnPanel").classList.toggle("locked",!(unlocked&&isOwner()));
   $("adminBox").classList.toggle("hidden",!isOwner());
-  $("devLabel").textContent="ID устройства: "+devId;
+  $("devLabel").textContent="ID устройства: "+devId+(ownerDev?(isOwner()?" (владелец закреплён)":" (занято другим устройством)"):" (свободно: первый ввод кода закрепит владельца)");
 }
 function addMsg(kind,text,imgs=[]){
   const row=document.createElement("div");
@@ -236,7 +238,7 @@ $("btnPanel").onclick=()=>{
   const code=prompt("Код владельца:");
   if(!code||!OWNER_CODES.includes(code.trim()))return;
   if(!ownerDev){ownerDev=devId;setS("omega_owner_dev",ownerDev)}
-  if(!isOwner())return;
+  if(!isOwner()){alert("Панель уже закреплена за другим устройством.");return}
   unlocked=true;openPanel();
 };
 $("btnSave").onclick=()=>{
@@ -258,7 +260,7 @@ $("btnLock").onclick=()=>{unlocked=false;$("panelModal").classList.add("hidden")
 $("btnTts").onclick=()=>{tts=!tts;setS("omega_tts",tts?"1":"0");sync()};
 $("btnClear").onclick=()=>{$("chat").innerHTML="";count=0;memory=[];saveMem();sync()};
 $("btnVip").onclick=()=>{if(prompt("Промокод:")===VIP_CODE){vip=true;setS("omega_vip","1");sync();addMsg("meta","VIP 3V активирован.")}};
-document.querySelectorAll("[data-q]").forEach(b=>b.onclick()=>{$("input").value=b.dataset.q;$("input").focus()});
+document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{const inp=$("input");inp.value=b.dataset.q;inp.focus()});
 $("btnPhoto").onclick=()=>$("photoInput").click();
 $("photoInput").onchange=async()=>{
   for(const f of Array.from($("photoInput").files||[])){
