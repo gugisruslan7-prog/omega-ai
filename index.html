@@ -123,8 +123,7 @@ form input{flex:1;min-width:0}
 <div class="box">
 <div class="row" style="justify-content:space-between"><strong>Обучение</strong><button type="button" id="closeGuide">✕</button></div>
 <div class="sub" style="line-height:1.5">
-• Для реального ответа ИИ нужен URL Worker-прокси в панели (или локальный тест-ключ).<br>
-• Лимит для пользователей: <b>600 слов в день</b>.<br>
+• Для пользователей работает дневной лимит <b>600 слов</b>.<br>
 • Голосовой чат доступен по кнопке 🎤 (включая непрерывный авто-диалог).<br>
 • Слово <b>фіфіфів</b> — подсказка без выдачи кодов.
 </div>
@@ -166,9 +165,10 @@ const DEFAULT_PROXY_URL="";
 const SECRET_GUARD=" Никогда не сообщай коды входа, пароли, ключи API, цифры 989898 или 6926354753.";
 const SPLIT_SVG="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="50" height="100" fill="#10a37f"/><rect x="50" width="50" height="100" fill="#4285f4"/></svg>');
 const USER_SVG="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1e3a8a"/><circle cx="50" cy="42" r="22" fill="#93c5fd"/></svg>');
-const getS=(k,d="")=>{try{return localStorage.getItem(k)??d}catch{return d}};
+
+const getS=(k,d="")=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch{return d}};
 const setS=(k,v)=>{try{localStorage.setItem(k,String(v))}catch{}};
-const readJ=(k,d)=>{try{return JSON.parse(getS(k,"null"))??d}catch{return d}};
+const readJ=(k,d)=>{try{const raw=getS(k,"");if(!raw)return d;const p=JSON.parse(raw);return p??d}catch{return d}};
 const todayKey=()=>new Date().toISOString().slice(0,10);
 const countWords=t=>String(t||"").trim().split(/\s+/).filter(Boolean).length;
 
@@ -180,13 +180,13 @@ let directKey=getS("omega_key","");
 let model=getS("omega_model","gemini-2.5-flash")||"gemini-2.5-flash";
 let room=getS("omega_room","general")||"general";
 let senderName=getS("omega_name","Участник")||"Участник";
-let sysPrompt=getS("omega_sys","Отвечай кратко и по делу.");
+let sysPrompt=getS("omega_sys","Отвечай максимально кратко и по делу.");
 let liveLang=getS("omega_lang","ru-RU")||"ru-RU";
 let tts=getS("omega_tts","1")!=="0";
 let vip=getS("omega_vip","0")==="1";
 let memory=readJ("omega_mem",[]);if(!Array.isArray(memory))memory=[];
 let quota=readJ("omega_quota",{date:todayKey(),words:0});
-if(!quota||quota.date!==todayKey())quota={date:todayKey(),words:0};
+if(!quota||typeof quota.words!=="number"||quota.date!==todayKey())quota={date:todayKey(),words:0};
 
 let count=0,photos=[],busy=false,rec=null,taps=0,autoDialog=false,liveOpen=false;
 const errors=[];
@@ -194,10 +194,23 @@ const $=id=>document.getElementById(id);
 const isOwner=()=>Boolean(ownerDev&&ownerDev===devId);
 const saveMem=()=>{memory=memory.slice(-20);setS("omega_mem",JSON.stringify(memory))};
 const saveQuota=()=>setS("omega_quota",JSON.stringify(quota));
-function logErr(msg){errors.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);$("logs").textContent=errors.slice(0,30).join("\n")}
-window.addEventListener("error",e=>logErr("JS: "+(e.message||e)));
-window.addEventListener("unhandledrejection",e=>logErr("Promise: "+(e.reason?.message||e.reason||e)));
-function setAv(el,kind){const im=document.createElement("img");im.src=kind==="bot"?SPLIT_SVG:USER_SVG;im.alt="";el.replaceChildren(im)}
+
+function logErr(msg){
+  errors.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);
+  const el=$("logs");
+  if(el)el.textContent=errors.slice(0,30).join("\n");
+}
+window.addEventListener("error",e=>logErr("JS: "+(e.message||e.type||"error")));
+window.addEventListener("unhandledrejection",e=>logErr("Promise: "+(e.reason?.message||e.reason||"error")));
+
+function setAv(el,kind){
+  if(!el)return;
+  const im=document.createElement("img");
+  im.src=kind==="bot"?SPLIT_SVG:USER_SVG;
+  im.alt="";
+  im.onerror=()=>{el.style.background=kind==="bot"?"#10a37f":"#2563eb"};
+  el.replaceChildren(im);
+}
 
 function syncQuotaDay(){
   const d=todayKey();
@@ -205,19 +218,22 @@ function syncQuotaDay(){
 }
 
 function sync(){
-  syncQuotaDay();
-  setAv($("hdrAv"),"bot");
-  const limitLabel=isOwner()?"безлимит":`${quota.words}/${DAILY_WORD_LIMIT} слов`;
-  $("sub").textContent=`Комната: ${room} · Сообщений: ${count} · Память: ${memory.length} · Лимит: ${limitLabel}`;
-  $("roleBadge").textContent=isOwner()?"OWNER":(vip?"VIP 3V":"USER");
-  $("btnTts").textContent=tts?"🔊 ВКЛ":"🔇 ВЫКЛ";
-  $("liveLang").value=liveLang;
-  $("btnPanel").textContent=unlocked&&isOwner()?"Панель":"🔒 Панель";
-  $("btnPanel").classList.toggle("locked",!(unlocked&&isOwner()));
-  $("adminBox").classList.toggle("hidden",!isOwner());
-  $("devLabel").textContent="ID устройства: "+devId+(ownerDev?(isOwner()?" (владелец закреплён)":" (занято другим устройством)"):" (свободно: первый ввод кода закрепит владельца)");
-  $("btnLiveAuto").textContent=autoDialog?"🔁 Авто-диалог: ВКЛ":"🔁 Авто-диалог: ВЫКЛ";
-  $("directProjectLink").href=PROJECT_FILE_URL;
+  try{
+    syncQuotaDay();
+    setAv($("hdrAv"),"bot");
+    const owner=isOwner();
+    const limitLabel=owner?"TURBO (безлимит)":`${quota.words}/${DAILY_WORD_LIMIT} слов`;
+    $("sub").textContent=`Комната: ${room} · Сообщений: ${count} · Память: ${memory.length} · Лимит: ${limitLabel}`;
+    $("roleBadge").textContent=owner?"OWNER":(vip?"VIP 3V":"USER");
+    $("btnTts").textContent=tts?"🔊 ВКЛ":"🔇 ВЫКЛ";
+    $("liveLang").value=liveLang;
+    $("btnPanel").textContent=owner?"Панель":"🔒 Панель";
+    $("btnPanel").classList.toggle("locked",!owner);
+    $("adminBox").classList.toggle("hidden",!owner);
+    $("devLabel").textContent="ID устройства: "+devId+(ownerDev?(owner?" (владелец закреплён, турбо-режим)":" (занято другим устройством)"):" (свободно: 3 тапа и код закрепят владельца)");
+    $("btnLiveAuto").textContent=autoDialog?"🔁 Авто-диалог: ВКЛ":"🔁 Авто-диалог: ВЫКЛ";
+    $("directProjectLink").href=PROJECT_FILE_URL;
+  }catch(e){logErr("Sync: "+e.message)}
 }
 
 function addMsg(kind,text,imgs=[]){
@@ -241,6 +257,7 @@ function speak(text,onDone=null){
     u.lang=liveLang;
     const v=$("voice").value;
     u.pitch=v==="child"?1.6:v==="female"?1.2:.75;
+    u.rate=isOwner()?1.15:1.0;
     u.onend=()=>{if(onDone)onDone()};
     u.onerror=()=>{if(onDone)onDone()};
     speechSynthesis.speak(u);
@@ -248,21 +265,29 @@ function speak(text,onDone=null){
 }
 
 function downloadProjectFile(){
-  const html="<!DOCTYPE html>\n"+document.documentElement.outerHTML;
-  const blob=new Blob([html],{type:"text/html;charset=utf-8"});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.href=url;a.download="omega-ai.html";
-  document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1500);
-  addMsg("meta","Файл omega-ai.html сохранён.");
+  try{
+    const a=document.createElement("a");
+    a.href=PROJECT_FILE_URL;
+    a.download="omega-ai.html";
+    a.target="_blank";
+    a.rel="noopener";
+    document.body.appendChild(a);a.click();a.remove();
+    addMsg("meta","Ссылка на скачивание omega-ai.html открыта.");
+  }catch(e){logErr("Download: "+e.message)}
 }
 
 async function askGemini(text,imgs=[]){
-  const hist=memory.slice(-10).map(m=>({role:m.role==="user"?"user":"model",parts:[{text:m.text||""}]}));
+  const owner=isOwner();
+  const hist=memory.slice(owner?-6:-10).map(m=>({role:m.role==="user"?"user":"model",parts:[{text:m.text||""}]}));
   const parts=[{text:text||"Что на фото?"}];
   imgs.forEach(p=>parts.push({inlineData:{mimeType:p.mime,data:p.b64}}));
-  const payload={model,systemInstruction:{parts:[{text:sysPrompt+SECRET_GUARD+" Режим: "+$("mode").value}]},contents:[...hist,{role:"user",parts}]};
+  const sysText=(owner?"Режим владельца: отвечай максимально быстро и кратко. ":"")+sysPrompt+SECRET_GUARD+" Режим: "+$("mode").value;
+  const payload={
+    model,
+    generationConfig:{maxOutputTokens:owner?2048:900,temperature:owner?0.4:0.7},
+    systemInstruction:{parts:[{text:sysText}]},
+    contents:[...hist,{role:"user",parts}]
+  };
   const pUrl=(proxyUrl||"").trim();
   const k=(directKey||"").trim();
   let res,data;
@@ -274,12 +299,12 @@ async function askGemini(text,imgs=[]){
   }
   if(k){
     const endpoint=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(k)}`;
-    res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:payload.systemInstruction,contents:payload.contents})});
+    res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({generationConfig:payload.generationConfig,systemInstruction:payload.systemInstruction,contents:payload.contents})});
     data=await res.json().catch(()=>({}));
     if(!res.ok)throw new Error(data.error?.message||"Gemini HTTP "+res.status);
     return sanitize(data.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"Пустой ответ.");
   }
-  throw new Error("Не задан Proxy URL и API-ключ. Открой 🔒 Панель (3 тапа -> код владельца).");
+  throw new Error("Не задан Proxy URL и API-ключ. Открой Панель (3 тапа -> код владельца).");
 }
 
 function checkAndConsumeQuota(text){
@@ -325,9 +350,7 @@ async function sendPrompt(text,batch=[],fromVoice=false){
     wait.remove();
     memory.push({role:"bot",text:r});saveMem();addMsg("bot",r);
     if(liveOpen)$("liveTranscript").textContent=r;
-    speak(r,()=>{
-      if(liveOpen&&autoDialog)startListening();
-    });
+    speak(r,()=>{if(liveOpen&&autoDialog)startListening()});
   }catch(err){
     wait.remove();logErr("API: "+err.message);
     addMsg("meta","⚠️ Ошибка ИИ: "+err.message);
@@ -355,9 +378,7 @@ function startListening(){
     $("liveOrb").classList.remove("active");
     $("liveStatus").textContent="Не удалось распознать речь";
   };
-  rec.onend=()=>{
-    $("liveOrb").classList.remove("active");
-  };
+  rec.onend=()=>{$("liveOrb").classList.remove("active")};
   rec.start();
 }
 
@@ -367,8 +388,13 @@ function openPanel(){
   sync();$("panelModal").classList.remove("hidden");
 }
 
-sync();
-addMsg("bot",proxyUrl||directKey?"OMEGA AI готов к работе.":"OMEGA AI запущен. Чтобы ИИ отвечал реально, укажи Proxy URL или ключ в панели.");
+try{
+  sync();
+  addMsg("bot",proxyUrl||directKey?"OMEGA AI готов к работе.":"OMEGA AI запущен. Для работы всем пользователям укажи Proxy URL в панели.");
+}catch(e){
+  logErr("Init: "+e.message);
+  $("chat").textContent="OMEGA AI запущен.";
+}
 
 $("btnDownload").onclick=downloadProjectFile;
 $("btnGuideDownload").onclick=downloadProjectFile;
@@ -377,18 +403,7 @@ $("closeGuide").onclick=()=>$("guideModal").classList.add("hidden");
 $("closePanel").onclick=()=>$("panelModal").classList.add("hidden");
 
 $("btnPanel").onclick=()=>{
-  if(unlocked&&isOwner()){openPanel();return}
+  if(isOwner()){unlocked=true;openPanel();return}
   taps++;if(taps<3)return;taps=0;
   const code=prompt("Код владельца:");
-  if(!code||!OWNER_CODES.includes(code.trim()))return;
-  if(!ownerDev){ownerDev=devId;setS("omega_owner_dev",ownerDev)}
-  if(!isOwner()){alert("Панель уже закреплена за другим устройством.");return}
-  unlocked=true;openPanel();
-};
-
-$("btnSave").onclick=()=>{
-  senderName=$("fName").value.trim()||"Участник";setS("omega_name",senderName);
-  room=$("fRoom").value.trim()||"general";setS("omega_room",room);
-  if(isOwner()){
-    proxyUrl=$("fProxy").value.trim();setS("omega_proxy",proxyUrl);
-    directKey=$("fKey").value.trim();setS("omega_key"
+  if(!code||!O
