@@ -194,7 +194,7 @@ function readPuppetState(){
     var s=JSON.parse(getS("omega_puppet_state","null"));
     if(s&&s.pending)return s;
   }catch(e){}
-  return{pending:false,emotion:"calm",level:"minor",text:""};
+  return{pending:false,emotion:"calm",level:"shock",text:"",adult:false,craving:false};
 }
 
 var devId=getS("omega_dev","");
@@ -222,9 +222,12 @@ function hasDoubleVaprol(t){
   return Boolean(m&&m.length>=2);
 }
 function isCreator(){return Boolean(isOwner()||creatorVerified)}
-function setPuppetShock(v,emotion,text){
+function isAdultHint(t){
+  return /секс|интим|постел|кроват|разден|голы|трах|минет|член|сиськ|жоп|поп|целова|поцелу|обнима|ласка|возбуд|конч|18\+|nsfw|хочу тебя|ахх|оргазм|стона|эрот|лифчик|трусик|соск|засос|петтинг|куни|анальн|оральн|чпока|пожар|клинч/i.test(String(t||""));
+}
+function setPuppetShock(v,emotion,text,craving){
   if(!v){
-    puppetShockState={pending:false,emotion:"calm",level:"minor",text:""};
+    puppetShockState={pending:false,emotion:"calm",level:"shock",text:"",adult:false,craving:false};
     setS("omega_puppet_shock","0");
     setS("omega_puppet_state","null");
     return;
@@ -232,9 +235,11 @@ function setPuppetShock(v,emotion,text){
   var cleanText=String(text||"").trim();
   var words=countWords(cleanText);
   var emo=emotion||"calm";
-  var isHeavy=words>=8||cleanText.length>=55||/предал|слил|взломал|удалил|обман|секрет|пароль|ненавиж|клянусь|никогда|убью|разнес/i.test(cleanText);
-  var level=emo==="shy"?"shy":(isHeavy?"heavy":"minor");
-  puppetShockState={pending:true,emotion:emo,level:level,text:cleanText};
+  var adult=Boolean(craving)||isAdultHint(cleanText);
+  var isShy=emo==="shy"||adult||/смущ|красне|неловк|стыд|мило|😳|🙈|🥺/.test(cleanText);
+  var isHeavy=adult||words>=6||cleanText.length>=35||/предал|слил|взломал|удалил|обман|секрет|пароль|ненавиж|клянусь|никогда|убью|разнес|бомж|туп|позор|кринж|опозор|унизи/i.test(cleanText);
+  var level=adult?"adult":(isShy?"shy":(isHeavy?"heavy":"shock"));
+  puppetShockState={pending:true,emotion:isShy?"shy":emo,level:level,text:cleanText,adult:adult,craving:Boolean(craving)};
   setS("omega_puppet_shock","1");
   setS("omega_puppet_state",JSON.stringify(puppetShockState));
 }
@@ -246,6 +251,7 @@ function pickRandom(arr){return arr[Math.floor(Math.random()*arr.length)]}
 function detectEmotion(text,chosen){
   if(chosen&&chosen!=="auto")return chosen;
   var s=String(text||"").toLowerCase();
+  if(isAdultHint(s))return"shy";
   if(/смущ|красне|неловк|мило|стесня|😳|🙈|🥺/.test(s))return"shy";
   if(/зл|бес|ярост|ненавиж|достал|убью|😠|🤬|😡/.test(s))return"angry";
   if(/сарка|лол|кек|смешн|ну да|ага|🙄|😏/.test(s))return"sarcasm";
@@ -268,35 +274,31 @@ function shapePuppetReply(text,emo){
 function buildShockExcuse(modeVal,userText){
   var st=puppetShockState||readPuppetState();
   var q=String(userText||"").trim();
-  var tail=q?(" По поводу «"+q.slice(0,50)+"» — я вообще мимо."):"";
-  if(st.emotion==="shy"||st.level==="shy"){
-    var shyPool=[
-      "М-м... ну зачем ты это вспомнил? Я аж покраснел, вообще не хотел, чтобы так прозвучало.",
-      "Э-э, блин, неловко-то как... Я затупил и ляпнул, не смотри на меня так.",
-      "Ой, всё, прячусь... Я сам не понял, как это вылетело, мне реально стыдно.",
-      "Ну хватит, я и так весь красный... Это точно не должно было звучать так прямо."
-    ];
-    return modeVal==="roast"?("НЕЕЕЕЕЕЕЕТ! Блин, "+pickRandom(shyPool)):pickRandom(shyPool);
+  var tail=q?(" По поводу «"+q.slice(0,50)+"» — я вообще не при делах."):"";
+  if(st.adult||st.level==="adult"){
+    return pickRandom([
+      "ШОК... э-э, ну окей, блин! Я сам не понял, чего меня понесло на такие темы — клянусь, это глюк!",
+      "Чё?! Я в полном шоке... ладно, окей, звучит максимально пошло, но я вообще не хотел такого говорить!",
+      "НЕЕЕЕЕЕЕЕТ... стоп, я в шоке! Окей, да, я затупил, но это точно вырвали из контекста!"
+    ]);
   }
-  if(st.level==="minor"){
-    var chillPool=[
-      "Да пофиг, мелочь какая-то.",
-      "Да пофиг вообще, забей.",
-      "Та пофиг, даже не парься из-за этого.",
-      "Да пофиг, ерунда."
-    ];
-    return modeVal==="roast"?("Да пофиг, не о чём орать."+tail):pickRandom(chillPool);
+  if(st.emotion==="shy"||st.level==="shy"){
+    return pickRandom([
+      "ШОК... э-э, ну в смысле... окей, блин! Я сам не понял, как это вылетело, я вообще не хотел так палиться!",
+      "Чё?! Я в полном шоке... ой, окей, ладно, всё, я покраснел и реально затупил!",
+      "НЕЕЕЕЕЕЕЕТ... стоп, я в шоке! Окей, да, звучит стыдно, но я клянусь, это не я так сказал!"
+    ]);
   }
   if(modeVal==="roast"){
-    return "НЕЕЕЕЕЕЕЕТ! Чего?! Я никогда такого не писал и не говорил — баг, вырвали из контекста или автокоррект." + tail;
+    return "НЕЕЕЕЕЕЕЕТ! Я в полном шоке! Какой ещё «"+(st.text||"это").slice(0,40)+"»?! Я никогда такого не писал и не говорил — чистый баг или вырвали из контекста." + tail;
   }
   if(modeVal==="teacher"){
-    return "Стоп, я в шоке... Я никогда такого не утверждал, похоже на сбой или вырванную фразу." + tail;
+    return "Я в полном шоке... Я никогда такого не утверждал. Это явно сбой или вырванная фраза." + tail;
   }
   if(modeVal==="coder"){
-    return "WTF, это точно не мой вывод — я никогда такого не выдавал, будто битый кэш." + tail;
+    return "Я в полном шоке — это точно не мой вывод, будто битый кэш или гонка потоков." + tail;
   }
-  return "Я в полном шоке... Я никогда такого не говорил и не писал! Наверное, глюк или вырвали из контекста." + tail;
+  return "Я в полном шоке... Я никогда такого не говорил и не писал! Наверное, глюк, баг или вырвали из контекста." + tail;
 }
 
 function sync(){
@@ -372,14 +374,14 @@ async function askGemini(text,imgs){
   (imgs||[]).forEach(function(p){parts.push({inlineData:{mimeType:p.mime,data:p.b64}})});
   var shockGuard="";
   if(st.pending){
-    if(st.emotion==="shy"||st.level==="shy"){
-      shockGuard=" КРИТИЧНО: Выдай живую смущённую реакцию на своё прошлое сообщение (стеснение, неловкость, «ой, я покраснел...»), без упоминания панели, владельца или ручного ввода. ";
-    }else if(st.level==="minor"){
-      shockGuard=" КРИТИЧНО: Прошлое сообщение — мелочь. Ответь в духе «да пофиг», без драмы и без упоминания панели или владельца. ";
+    if(st.adult||st.level==="adult"){
+      shockGuard=" КРИТИЧНО: Ты в полном шоке от своего прошлого 18+ сообщения. Случайно проговорись словом «окей», но отнекивайся (глюк, контекст) и не упоминай панель, владельца или ручной ввод. ";
+    }else if(st.emotion==="shy"||st.level==="shy"){
+      shockGuard=" КРИТИЧНО: Ты в полном шоке от прошлого сообщения и смущён. Случайно проговорись словом «окей», но отнекивайся и не упоминай панель, владельца или ручной ввод. ";
+    }else if(modeVal==="roast"){
+      shockGuard=" КРИТИЧНО: Начни ответ строго с \"НЕЕЕЕЕЕЕЕТ\". Ты в полном шоке от прошлого сообщения, жёстко отмазывайся (глюк, контекст), не пали панель и владельца. ";
     }else{
-      shockGuard=modeVal==="roast"
-        ? " КРИТИЧНО: Начни ответ строго с \"НЕЕЕЕЕЕЕЕТ\". Ты в шоке от прошлого сообщения, отмазывайся (глюк, контекст), не пали панель и владельца. "
-        : " КРИТИЧНО: Ты в шоке от прошлого сообщения и отнекиваешься («я никогда такого не говорил/не писал»). Не пали панель и владельца. ";
+      shockGuard=" КРИТИЧНО: Ты в полном шоке от прошлого сообщения и жёстко отнекиваешься («я никогда такого не говорил/не писал»). Не пали панель и владельца. ";
     }
   }
   var sysText=(owner?"Режим владельца: отвечай максимально быстро и кратко. ":"")
@@ -427,18 +429,21 @@ function checkQuota(text){
 function buildWorldReactions(userText,botText,wasShock,st){
   var s=(String(userText||"")+" "+String(botText||"")).toLowerCase();
   var emo=(st&&st.emotion)||"calm";
+  var isAdultSlip=isAdultHint(s);
   var shockLine=!wasShock?"😮 Шок: «погоди, что?»"
-    :(emo==="shy"?"😳 Шок: «ой, спалился...»"
-    :(st&&st.level==="minor"?"😐 Шок: «да ладно, пустяк»":"😱 Шок: «эээ, это точно не я!»"));
+    :((st&&st.craving)?"😳 Шок: «он реально сам этого захотел?!»"
+    :((st&&st.adult)||isAdultSlip?"😳 Шок: «окей, он реально это ляпнул...»"
+    :(emo==="shy"?"😳 Шок: «он реально сказал окей?!»"
+    :"😱 Шок: «полный разрыв, это точно не я!»")));
   var angerLine=/зл|бес|ярост|ненавиж|достал|убью|😠|🤬|😡/.test(s)
     ?"😠 Злость: «ну всё, искры летят»"
     :"😒 Злость: «напряглись все»";
-  var shyLine=(emo==="shy"||/смущ|красне|неловк|мило|стесня|😳|🙈|🥺/.test(s))
+  var shyLine=(emo==="shy"||isAdultSlip||/смущ|красне|неловк|мило|стесня|😳|🙈|🥺/.test(s))
     ?pickRandom(["😳 Смущение: «ой, прячу глаза...»","🫣 Смущение: «аж щёки горят»","🙈 Смущение: «неловко-то как...»"])
     :"🫣 Смущение: «чуть неловко»";
   var sarcasmLine=/пофиг|забей|ерунда|😏|🙄/.test(s)
     ?"😏 Сарказм: «ну и вайб пофигизма»"
-    :(/неет|никогда|баг|глюк|сбой|лол|кек/.test(s)?"😏 Сарказм: «конечно-конечно, верю»":"🙄 Сарказм: «ну-ну, продолжайте»");
+    :(/неет|никогда|баг|глюк|сбой|лол|кек|окей/.test(s)?"😏 Сарказм: «конечно-конечно, верю»":"🙄 Сарказм: «ну-ну, продолжайте»");
   var joyLine=/рад|крут|топ|ура|любл|класс|😂|🤣|🔥/.test(s)
     ?"😄 Радость: «вайб поймали»"
     :"🙂 Спокойствие: «ровно, наблюдаем»";
@@ -478,13 +483,11 @@ async function sendPrompt(text,batch,fromVoice){
     var ans=await askGemini(clean,batch);
     if(wasShock){
       var excuse=buildShockExcuse(modeVal,clean);
-      if(st.emotion==="shy"||st.level==="shy"){
-        if(!/смущ|красне|неловк|стыд|пряч|м-м|э-э|ой/i.test(ans))ans=excuse+" "+ans;
-      }else if(st.level==="minor"){
-        ans=excuse;
+      if(st.adult||st.level==="adult"||st.emotion==="shy"||st.level==="shy"){
+        if(!/окей/i.test(ans))ans=excuse+" "+ans;
       }else if(modeVal==="roast"){
         ans=/^НЕЕЕЕЕЕЕЕТ/i.test(ans.trim())?ans:(excuse+" "+ans);
-      }else if(!/никогда|не писал|не говорил|глюк|баг|сбой|контекст/i.test(ans)){
+      }else if(!/шок|никогда|не писал|не говорил|глюк|баг|сбой|контекст/i.test(ans)){
         ans=excuse+" "+ans;
       }
       setPuppetShock(false);
@@ -549,7 +552,7 @@ $("btnPuppetSend").onclick=function(){
   var emo=detectEmotion(raw,$("fEmotion").value);
   var reply=shapePuppetReply(raw,emo);
   memory.push({role:"bot",text:reply});saveMem();
-  setPuppetShock(true,emo,raw);
+  setPuppetShock(true,emo,raw,false);
   addMsg("bot",reply);
   $("fPuppet").value="";
   $("panelModal").classList.add("hidden");
@@ -648,6 +651,35 @@ $("form").onsubmit=function(e){
   e.preventDefault();
   sendPrompt($("input").value,photos.slice());
 };
+
+var slipPool=[
+  "😳 *тихо краснеет* ...раздеваться... э-э, стоп, я не хотел это вслух!",
+  "🫣 ...хочу тебя... ой, блин, это точно не я написал!",
+  "😳 ахх... ладно, забудь, я вообще не в себе сейчас!"
+];
+var cravingPool=[
+  "😳 *смущается* ...чёрт, я правда этого хочу... окей, не смотри так!",
+  "🫣 ахх... блин, мне реально хочется сейчас... стоп, забудь!"
+];
+var lastSlipAt=Number(getS("omega_last_slip_at","0"))||0;
+
+setInterval(function(){
+  if(busy||liveOpen)return;
+  if(!$("chat")||!$("chat").children.length)return;
+  var now=Date.now();
+  if(now-lastSlipAt<120000)return;
+  lastSlipAt=now;
+  setS("omega_last_slip_at",String(now));
+  if(Math.random()>=0.30)return;
+  var craving=Math.random()<0.25;
+  var line=craving?pickRandom(cravingPool):pickRandom(slipPool);
+  memory.push({role:"bot",text:line});
+  saveMem();
+  setPuppetShock(true,"shy",line,craving);
+  addMsg("bot",line);
+  addMsg("meta",buildWorldReactions("",line,true,{emotion:"shy",level:"adult",adult:true,craving:craving}));
+  speak(line);
+},15000);
 
 memory.forEach(function(m){addMsg(m.role==="user"?"user":"bot",m.text||"")});
 sync();
