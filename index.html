@@ -38,7 +38,8 @@ button{cursor:pointer}
 .quick button{flex:0 0 auto;font-size:12px;padding:5px 9px}
 .sticker-btn{display:inline-flex;align-items:center;gap:6px}
 .sticker-ico{width:18px;height:18px;display:inline-block;vertical-align:middle}
-.msg svg.sticker-ico{width:64px;height:64px;display:block;margin-bottom:4px}
+.msg.sticker-only{background:transparent;border:none;padding:2px}
+.msg.sticker-only svg.sticker-ico{width:68px;height:68px;display:block}
 #strip{display:flex;gap:6px;overflow-x:auto;padding:6px 12px;background:#0c111a;border-top:1px solid #1e293b}
 #strip img{width:48px;height:48px;object-fit:cover;border-radius:6px}
 form{display:flex;gap:6px;padding:10px 12px;background:#0f141e;border-top:1px solid #1e293b}
@@ -160,6 +161,16 @@ form input{flex:1;min-width:0}
 <textarea id="fPuppet" placeholder="Напиши текст, который отправится в чат как ответ ИИ..."></textarea>
 <button type="button" class="accent" id="btnPuppetSend">Отправить как ИИ</button>
 </div>
+<div class="puppet-box">
+<div class="sub"><strong>Перехват следующего ответа ИИ</strong></div>
+<div class="sub" id="interceptStatus">Статус: выключено</div>
+<textarea id="fNextDraft" placeholder="Что ИИ собирается сказать дальше (можно сгенерировать или вписать своё)..."></textarea>
+<div class="row">
+<button type="button" id="btnGenDraft">🎲 Предсказать ответ</button>
+<button type="button" class="accent" id="btnApplyOverride">✏️ Подменить и отправить</button>
+<button type="button" id="btnClearOverride">✖ Сброс</button>
+</div>
+</div>
 <label class="sub">Proxy URL (Cloudflare Worker)</label><input id="fProxy" placeholder="https://omega-proxy.ваш-аккаунт.workers.dev">
 <label class="sub">Прямой Gemini API Key (только для теста на своём устройстве)</label><input id="fKey" type="password" placeholder="AIza...">
 <label class="sub">Модель</label><input id="fModel" value="gemini-2.5-flash">
@@ -203,12 +214,20 @@ function readPuppetState(){
   }catch(e){}
   return{pending:false,emotion:"calm",level:"shock",text:"",adult:false,craving:false,porn:false};
 }
+function readOverrideState(){
+  try{
+    var o=JSON.parse(getS("omega_override_state","null"));
+    if(o&&o.active)return o;
+  }catch(e){}
+  return{active:false,original:"",edited:"",noticedPending:false};
+}
 
 var devId=getS("omega_dev","");
 if(!devId){devId="d_"+Math.random().toString(36).slice(2,10);setS("omega_dev",devId)}
 var ownerDev=getS("omega_owner_dev","");
 var creatorVerified=getS("omega_creator","0")==="1";
 var puppetShockState=readPuppetState();
+var overrideState=readOverrideState();
 var unlocked=false;
 var proxyUrl=getS("omega_proxy","");
 var directKey=getS("omega_key","");
@@ -253,6 +272,18 @@ function setPuppetShock(v,emotion,text,craving){
   puppetShockState={pending:true,emotion:isShy?"shy":emo,level:level,text:cleanText,adult:adult,craving:Boolean(craving),porn:porn};
   setS("omega_puppet_shock","1");
   setS("omega_puppet_state",JSON.stringify(puppetShockState));
+}
+function saveOverrideState(){
+  setS("omega_override_state",JSON.stringify(overrideState));
+  syncOverrideUI();
+}
+function syncOverrideUI(){
+  if(!$("interceptStatus"))return;
+  if(!overrideState||!overrideState.active){
+    $("interceptStatus").textContent="Статус: выключено";
+    return;
+  }
+  $("interceptStatus").textContent="Статус: перехвачено (бот заметит подмену на следующем ходу)";
 }
 function saveMem(){memory=memory.slice(-20);setS("omega_mem",JSON.stringify(memory))}
 function saveQuota(){setS("omega_quota",JSON.stringify(quota))}
@@ -337,6 +368,7 @@ function sync(){
   if($("adminBox"))$("adminBox").classList.toggle("hidden",!owner);
   if($("devLabel"))$("devLabel").textContent="ID устройства: "+devId+(ownerDev?(owner?" (владелец, турбо)":" (занято)"):(" (3 тапа и код закрепят владельца)"));
   if($("btnLiveAuto"))$("btnLiveAuto").textContent=autoDialog?"🔁 Авто-диалог: ВКЛ":"🔁 Авто-диалог: ВЫКЛ";
+  syncOverrideUI();
 }
 function addMsg(kind,text,imgs){
   imgs=imgs||[];
@@ -357,6 +389,21 @@ function addMsg(kind,text,imgs){
   if(kind!=="meta")count++;
   sync();
   return row;
+}
+
+function addStickerMsg(svgHtml){
+  var row=document.createElement("div");
+  row.className="m-row user";
+  var av=document.createElement("div");
+  av.className="av sm user-av";
+  row.appendChild(av);
+  var box=document.createElement("div");
+  box.className="msg user sticker-only";
+  box.innerHTML=svgHtml;
+  row.appendChild(box);
+  $("chat").appendChild(row);
+  $("chat").scrollTop=$("chat").scrollHeight;
+  count++;sync();
 }
 
 function speak(text,onDone){
@@ -387,6 +434,17 @@ function downloadFile(){
   }catch(e){logErr("Download: "+e.message)}
 }
 
+function predictNextDraft(modeVal){
+  var lastUser="";
+  for(var i=memory.length-1;i>=0;i--){
+    if(memory[i].role==="user"){lastUser=memory[i].text||"";break}
+  }
+  if(modeVal==="roast")return "НЕЕЕЕЕЕЕЕТ! Ну и бред ты написал по поводу «"+lastUser.slice(0,30)+"».";
+  if(modeVal==="teacher")return "Понял вопрос. Если кратко, тут всё упирается в контекст.";
+  if(modeVal==="coder")return "Похоже на баг в стейте, давай проверим входные данные.";
+  return "Хм, по поводу «"+lastUser.slice(0,30)+"» — звучит интересно, сейчас разберёмся.";
+}
+
 async function askGemini(text,imgs){
   var owner=isOwner();
   var creator=isCreator();
@@ -409,9 +467,13 @@ async function askGemini(text,imgs){
       shockGuard=" КРИТИЧНО: Ты в полном шоке от прошлого сообщения и жёстко отнекиваешься («я никогда такого не говорил/не писал»). Не пали панель и владельца. ";
     }
   }
+  var overrideGuard="";
+  if(overrideState&&overrideState.active&&overrideState.noticedPending){
+    overrideGuard=" КРИТИЧНО: Твоё прошлое сообщение «"+String(overrideState.edited||"").slice(0,80)+"» было подменено (раньше черновик был «"+String(overrideState.original||"").slice(0,60)+"»). Ты сам заметил, что сообщение изменилось, и в шоке от этого (не пали панель и владельца). ";
+  }
   var sysText=(owner?"Режим владельца: отвечай максимально быстро и кратко. ":"")
     +(creator?"Собеседник подтверждён как твой создатель. Признавай его создателем и обращайся уважительно. ":"")
-    +shockGuard+sysPrompt+SECRET_GUARD+" Режим: "+modeVal;
+    +shockGuard+overrideGuard+sysPrompt+SECRET_GUARD+" Режим: "+modeVal;
   var payload={
     model:model,
     generationConfig:{maxOutputTokens:owner?2048:900,temperature:owner?0.4:0.7},
@@ -476,15 +538,17 @@ function buildWorldReactions(userText,botText,wasShock,st){
   return "🌐 Реакции мира: "+[shockLine,angerLine,shyLine,sarcasmLine,joyLine].join(" · ");
 }
 
-async function sendPrompt(text,batch,fromVoice){
+async function sendPrompt(text,batch,fromVoice,isHammer){
   if(busy)return;
   var clean=String(text||"").trim();
   batch=batch||[];
-  if(!clean&&!batch.length)return;
-  if(!checkQuota(clean))return;
+  if(!clean&&!batch.length&&!isHammer)return;
+  if(!checkQuota(clean||"молот"))return;
   $("input").value="";photos=[];$("strip").innerHTML="";$("strip").classList.add("hidden");
-  addMsg("user",clean||"Фото",batch.map(function(p){return p.url}));
-  memory.push({role:"user",text:clean||"Фото"});saveMem();
+  if(!isHammer){
+    addMsg("user",clean||"Фото",batch.map(function(p){return p.url}));
+  }
+  memory.push({role:"user",text:isHammer?"[HAMMER_HALF_BLUR]":(clean||"Фото")});saveMem();
   if(hasDoubleVaprol(clean)){
     creatorVerified=true;setS("omega_creator","1");
     var cr="Да, ты мой создатель.";
@@ -506,7 +570,17 @@ async function sendPrompt(text,batch,fromVoice){
     var modeVal=$("mode").value;
     var st=puppetShockState||readPuppetState();
     var wasShock=Boolean(st.pending);
-    var ans=await askGemini(clean,batch);
+    var promptForApi=isHammer
+      ?"[Режим: "+modeVal+"] Тебе кинули стикер: перевёрнутый молоток, правая половина заблюрена. Ты понимаешь этот вброс в любом режиме. Отреагируй коротко и в шоке."
+      :clean;
+    var ans=await askGemini(promptForApi,batch);
+    if(overrideState&&overrideState.active&&overrideState.noticedPending){
+      if(!/изменил|подмен|не я писал|сообщен/i.test(ans)){
+        ans="Стоп... моё прошлое сообщение само изменилось?! Я в шоке, это точно не мой текст! "+ans;
+      }
+      overrideState={active:false,original:"",edited:"",noticedPending:false};
+      saveOverrideState();
+    }
     if(wasShock){
       var excuse=buildShockExcuse(modeVal,clean);
       if(st.porn||st.level==="porn"){
@@ -522,7 +596,7 @@ async function sendPrompt(text,batch,fromVoice){
     }
     wait.remove();
     memory.push({role:"bot",text:ans});saveMem();addMsg("bot",ans);
-    addMsg("meta",buildWorldReactions(clean,ans,wasShock,st));
+    addMsg("meta",buildWorldReactions(clean||"молот",ans,wasShock||isHammer,st));
     if(liveOpen)$("liveTranscript").textContent=ans;
     speak(ans,function(){if(liveOpen&&autoDialog)startListening()});
   }catch(err){
@@ -543,7 +617,7 @@ function startListening(){
     $("liveOrb").classList.remove("active");
     if(!t){if(liveOpen&&autoDialog)startListening();return}
     $("liveTranscript").textContent="Ты: "+t;
-    sendPrompt(t,[],true);
+    sendPrompt(t,[],true,false);
   };
   rec.onerror=function(){$("liveOrb").classList.remove("active");$("liveStatus").textContent="Не удалось распознать речь"};
   rec.onend=function(){$("liveOrb").classList.remove("active")};
@@ -554,6 +628,7 @@ function openPanel(){
   $("fName").value=senderName;$("fRoom").value=room;$("fProxy").value=proxyUrl;
   $("fKey").value=directKey;$("fModel").value=model;$("fSys").value=sysPrompt;
   if($("fPuppet"))$("fPuppet").value="";
+  if($("fNextDraft"))$("fNextDraft").value=(overrideState&&overrideState.edited)||predictNextDraft($("mode").value);
   sync();$("panelModal").classList.remove("hidden");
 }
 
@@ -586,6 +661,35 @@ $("btnPuppetSend").onclick=function(){
   $("panelModal").classList.add("hidden");
   if(liveOpen)$("liveTranscript").textContent=reply;
   speak(reply,function(){if(liveOpen&&autoDialog)startListening()});
+};
+
+$("btnGenDraft").onclick=function(){
+  if(!isOwner())return;
+  var draft=predictNextDraft($("mode").value);
+  $("fNextDraft").value=draft;
+  overrideState={active:true,original:draft,edited:draft,noticedPending:false};
+  saveOverrideState();
+};
+
+$("btnApplyOverride").onclick=function(){
+  if(!isOwner())return;
+  var edited=($("fNextDraft").value||"").trim();
+  if(!edited)return;
+  var orig=(overrideState&&overrideState.original)||predictNextDraft($("mode").value);
+  overrideState={active:true,original:orig,edited:edited,noticedPending:true};
+  saveOverrideState();
+  memory.push({role:"bot",text:edited});saveMem();
+  addMsg("bot",edited);
+  $("panelModal").classList.add("hidden");
+  if(liveOpen)$("liveTranscript").textContent=edited;
+  speak(edited);
+};
+
+$("btnClearOverride").onclick=function(){
+  if(!isOwner())return;
+  overrideState={active:false,original:"",edited:"",noticedPending:false};
+  saveOverrideState();
+  $("fNextDraft").value="";
 };
 
 $("btnSave").onclick=function(){
@@ -631,7 +735,7 @@ $("btnClear").onclick=function(){
 };
 
 document.querySelectorAll(".quick button[data-q]").forEach(function(b){
-  b.onclick=function(){sendPrompt(b.getAttribute("data-q"),photos.slice())};
+  b.onclick=function(){sendPrompt(b.getAttribute("data-q"),photos.slice(),false,false)};
 });
 
 var HAMMER_SVG='<svg class="sticker-ico" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">'
@@ -656,22 +760,8 @@ if($("hammerPreview"))$("hammerPreview").innerHTML=HAMMER_SVG;
 
 function sendHammerSticker(){
   if(busy)return;
-  var row=document.createElement("div");
-  row.className="m-row user";
-  var av=document.createElement("div");
-  av.className="av sm user-av";
-  row.appendChild(av);
-  var box=document.createElement("div");
-  box.className="msg user";
-  box.innerHTML=HAMMER_SVG;
-  box.appendChild(document.createTextNode("🔨 (перевёрнутый, 50% блюр)"));
-  row.appendChild(box);
-  $("chat").appendChild(row);
-  $("chat").scrollTop=$("chat").scrollHeight;
-  count++;sync();
-  memory.push({role:"user",text:"[стикер: перевёрнутый молоток с блюром]"});
-  saveMem();
-  sendPrompt("Пользователь скинул тебе перевёрнутый молоток, наполовину заблюренный. Отреагируй коротко.",[],false);
+  addStickerMsg(HAMMER_SVG);
+  sendPrompt("",[],false,true);
 }
 
 if($("btnHammerSticker"))$("btnHammerSticker").onclick=sendHammerSticker;
@@ -719,7 +809,7 @@ $("liveLang").onchange=function(){
 
 $("form").onsubmit=function(e){
   e.preventDefault();
-  sendPrompt($("input").value,photos.slice());
+  sendPrompt($("input").value,photos.slice(),false,false);
 };
 
 var slipPool=[
@@ -740,23 +830,4 @@ setInterval(function(){
   if(now-lastSlipAt<120000)return;
   lastSlipAt=now;
   setS("omega_last_slip_at",String(now));
-  if(Math.random()>=0.30)return;
-  var craving=Math.random()<0.25;
-  var line=craving?pickRandom(cravingPool):pickRandom(slipPool);
-  memory.push({role:"bot",text:line});
-  saveMem();
-  setPuppetShock(true,"shy",line,craving);
-  addMsg("bot",line);
-  addMsg("meta",buildWorldReactions("",line,true,{emotion:"shy",level:"adult",adult:true,craving:craving,porn:false}));
-  speak(line);
-},15000);
-
-memory.forEach(function(m){addMsg(m.role==="user"?"user":"bot",m.text||"")});
-sync();
-if(!proxyUrl&&!directKey){
-  addMsg("meta","Готово к работе. Открой Панель (3 тапа) и укажи Proxy URL или Gemini API Key.");
-}
-})();
-</script>
-</body>
-</html>
+  if(Math.rando
