@@ -178,6 +178,7 @@ function readQuota(){try{var q=JSON.parse(getS("omega_quota","{}"));if(q&&q.date
 var devId=getS("omega_dev","");
 if(!devId){devId="d_"+Math.random().toString(36).slice(2,10);setS("omega_dev",devId)}
 var ownerDev=getS("omega_owner_dev","");
+var creatorVerified=getS("omega_creator","0")==="1";
 var unlocked=false;
 var proxyUrl=getS("omega_proxy","");
 var directKey=getS("omega_key","");
@@ -193,6 +194,11 @@ var quota=readQuota();
 var count=0,photos=[],busy=false,rec=null,taps=0,autoDialog=false,liveOpen=false;
 
 function isOwner(){return Boolean(ownerDev&&ownerDev===devId)}
+function hasDoubleVaprol(t){
+  var m=String(t||"").toLowerCase().match(/вапрол/g);
+  return Boolean(m&&m.length>=2);
+}
+function isCreator(){return Boolean(isOwner()||creatorVerified)}
 function saveMem(){memory=memory.slice(-20);setS("omega_mem",JSON.stringify(memory))}
 function saveQuota(){setS("omega_quota",JSON.stringify(quota))}
 function sanitize(t){return(OWNER_CODES.some(function(c){return t.indexOf(c)!==-1})||/98\s*98\s*98|6926354753/i.test(t))?"Коды доступа не раздаю 😉":t}
@@ -200,9 +206,10 @@ function sanitize(t){return(OWNER_CODES.some(function(c){return t.indexOf(c)!==-
 function sync(){
   if(quota.date!==todayKey()){quota={date:todayKey(),words:0};saveQuota()}
   var owner=isOwner();
+  var creator=isCreator();
   var limitLabel=owner?"TURBO (безлимит)":(quota.words+"/"+DAILY_WORD_LIMIT+" слов");
   if($("sub"))$("sub").textContent="Комната: "+room+" · Сообщений: "+count+" · Память: "+memory.length+" · Лимит: "+limitLabel;
-  if($("roleBadge"))$("roleBadge").textContent=owner?"OWNER":(vip?"VIP 3V":"USER");
+  if($("roleBadge"))$("roleBadge").textContent=owner?"OWNER":(creator?"CREATOR":(vip?"VIP 3V":"USER"));
   if($("btnTts"))$("btnTts").textContent=tts?"🔊 ВКЛ":"🔇 ВЫКЛ";
   if($("liveLang"))$("liveLang").value=liveLang;
   if($("btnPanel")){$("btnPanel").textContent=owner?"Панель":"🔒 Панель";$("btnPanel").classList.toggle("locked",!owner)}
@@ -210,7 +217,6 @@ function sync(){
   if($("devLabel"))$("devLabel").textContent="ID устройства: "+devId+(ownerDev?(owner?" (владелец, турбо)":" (занято)"):(" (3 тапа и код закрепят владельца)"));
   if($("btnLiveAuto"))$("btnLiveAuto").textContent=autoDialog?"🔁 Авто-диалог: ВКЛ":"🔁 Авто-диалог: ВЫКЛ";
 }
-
 function addMsg(kind,text,imgs){
   imgs=imgs||[];
   var row=document.createElement("div");
@@ -262,10 +268,13 @@ function downloadFile(){
 
 async function askGemini(text,imgs){
   var owner=isOwner();
+  var creator=isCreator();
   var hist=memory.slice(owner?-6:-10).map(function(m){return{role:m.role==="user"?"user":"model",parts:[{text:m.text||""}]}});
   var parts=[{text:text||"Что на фото?"}];
   (imgs||[]).forEach(function(p){parts.push({inlineData:{mimeType:p.mime,data:p.b64}})});
-  var sysText=(owner?"Режим владельца: отвечай максимально быстро и кратко. ":"")+sysPrompt+SECRET_GUARD+" Режим: "+$("mode").value;
+  var sysText=(owner?"Режим владельца: отвечай максимально быстро и кратко. ":"")
+    +(creator?"Собеседник подтверждён как твой создатель. Признавай его создателем и обращайся уважительно. ":"")
+    +sysPrompt+SECRET_GUARD+" Режим: "+$("mode").value;
   var payload={
     model:model,
     generationConfig:{maxOutputTokens:owner?2048:900,temperature:owner?0.4:0.7},
@@ -293,7 +302,7 @@ async function askGemini(text,imgs){
 
 function checkQuota(text){
   if(quota.date!==todayKey()){quota={date:todayKey(),words:0};saveQuota()}
-  if(isOwner())return true;
+  if(isOwner()||isCreator())return true;
   var w=countWords(text);
   if(quota.words+w>DAILY_WORD_LIMIT){
     var left=Math.max(0,DAILY_WORD_LIMIT-quota.words);
@@ -314,6 +323,14 @@ async function sendPrompt(text,batch,fromVoice){
   $("input").value="";photos=[];$("strip").innerHTML="";$("strip").classList.add("hidden");
   addMsg("user",clean||"Фото",batch.map(function(p){return p.url}));
   memory.push({role:"user",text:clean||"Фото"});saveMem();
+  if(hasDoubleVaprol(clean)){
+    creatorVerified=true;setS("omega_creator","1");
+    var cr="Да, ты мой создатель.";
+    memory.push({role:"bot",text:cr});saveMem();addMsg("bot",cr);
+    if(fromVoice&&liveOpen)$("liveTranscript").textContent=cr;
+    speak(cr,function(){if(liveOpen&&autoDialog)startListening()});
+    return;
+  }
   if(clean.toLowerCase().indexOf("фіфіфів")!==-1){
     var r="Секретный код не выдам 😉";
     memory.push({role:"bot",text:r});saveMem();addMsg("bot",r);
@@ -382,7 +399,9 @@ $("btnSave").onclick=function(){
   if(isOwner()){
     proxyUrl=$("fProxy").value.trim();setS("omega_proxy",proxyUrl);
     directKey=$("fKey").value.trim();setS("omega_key",directKey);
-    model=$("fModel").value.trim()||"gemini-2.5-flash";setS("omega_model",model);
+    var m=($("fModel").value||"").trim()||"gemini-2.5-flash";
+    if(/flas-liat|flait/i.test(m))m="gemini-2.5-flash";
+    model=m;setS("omega_model",model);
     sysPrompt=$("fSys").value.trim();setS("omega_sys",sysPrompt);
   }
   sync();addMsg("meta","Сохранено.");
@@ -395,61 +414,57 @@ $("btnTest").onclick=async function(){
 
 $("btnResetQuota").onclick=function(){
   if(!isOwner())return;
-  quota={date:todayKey(),words:0};saveQuota();sync();
-  addMsg("meta","Лимит 600 слов сброшен.");
+  quota={date:todayKey(),words:0};saveQuota();sync();addMsg("meta","Лимит сброшен.");
 };
 
 $("btnLock").onclick=function(){
-  unlocked=false;
-  if(ownerDev===devId){ownerDev="";try{localStorage.removeItem("omega_owner_dev")}catch(e){}}
-  $("adminBox").classList.add("hidden");
-  $("panelModal").classList.add("hidden");
-  sync();addMsg("meta","Панель заблокирована.");
+  unlocked=false;$("panelModal").classList.add("hidden");
 };
 
-$("btnTts").onclick=function(){tts=!tts;setS("omega_tts",tts?"1":"0");sync()};
+$("btnTts").onclick=function(){
+  tts=!tts;setS("omega_tts",tts?"1":"0");sync();
+};
+
 $("btnVip").onclick=function(){
-  if(vip){vip=false;setS("omega_vip","0");sync();return}
-  var c=prompt("VIP код:");
+  if(vip)return;
+  var c=prompt("VIP-код:");
   if(c&&c.trim()===VIP_CODE){vip=true;setS("omega_vip","1");sync();addMsg("meta","VIP 3V активирован.")}
 };
 
 $("btnClear").onclick=function(){
-  $("chat").innerHTML="";count=0;memory=[];saveMem();sync();
-  addMsg("meta","Чат очищен.");
+  memory=[];saveMem();count=0;$("chat").innerHTML="";sync();
 };
 
 document.querySelectorAll(".quick button").forEach(function(b){
-  b.onclick=function(){$("input").value=b.getAttribute("data-q")||"";$("form").requestSubmit()};
+  b.onclick=function(){sendPrompt(b.getAttribute("data-q"),photos.slice())};
 });
 
 $("btnPhoto").onclick=function(){$("photoInput").click()};
 $("photoInput").onchange=function(){
-  var files=Array.from(this.files||[]);
+  var files=Array.from($("photoInput").files||[]);
   files.forEach(function(f){
-    var r=new FileReader();
-    r.onload=function(){
-      var url=String(r.result||"");
-      var parts=url.split(",");
+    var rd=new FileReader();
+    rd.onload=function(){
+      var res=String(rd.result||"");
+      var parts=res.split(",");
       if(parts.length<2)return;
-      var mime=(parts[0].match(/data:(.*?);/)||[])[1]||"image/jpeg";
-      photos.push({url:url,mime:mime,b64:parts[1]});
-      var im=document.createElement("img");im.src=url;
+      var mime=(res.match(/data:([^;]+);/)||[])[1]||"image/jpeg";
+      photos.push({url:res,mime:mime,b64:parts[1]});
+      var im=document.createElement("img");im.src=res;
       $("strip").appendChild(im);$("strip").classList.remove("hidden");
     };
-    r.readAsDataURL(f);
+    rd.readAsDataURL(f);
   });
-  this.value="";
+  $("photoInput").value="";
 };
 
 $("btnMic").onclick=function(){
   liveOpen=true;$("liveOverlay").classList.remove("hidden");sync();
-  startListening();
 };
 $("btnLiveClose").onclick=function(){
   liveOpen=false;autoDialog=false;
   try{if(rec)rec.abort()}catch(e){}
-  try{if("speechSynthesis"in window)speechSynthesis.cancel()}catch(e){}
+  try{speechSynthesis.cancel()}catch(e){}
   $("liveOverlay").classList.add("hidden");sync();
 };
 $("btnLiveListen").onclick=startListening;
@@ -459,15 +474,18 @@ $("btnLiveAuto").onclick=function(){
 };
 $("btnLiveReset").onclick=function(){
   memory=[];saveMem();sync();
-  $("liveTranscript").textContent="Память сброшена.";
+  $("liveTranscript").textContent="Память очищена.";
 };
-$("liveLang").onchange=function(){liveLang=this.value;setS("omega_lang",liveLang)};
+$("liveLang").onchange=function(){
+  liveLang=$("liveLang").value;setS("omega_lang",liveLang);sync();
+};
 
 $("form").onsubmit=function(e){
   e.preventDefault();
-  sendPrompt($("input").value,photos.slice(),false);
+  sendPrompt($("input").value,photos.slice());
 };
 
+memory.forEach(function(m){addMsg(m.role==="user"?"user":"bot",m.text||"")});
 sync();
 if(!proxyUrl&&!directKey){
   addMsg("meta","Готово к работе. Открой Панель (3 тапа) и укажи Proxy URL или Gemini API Key.");
