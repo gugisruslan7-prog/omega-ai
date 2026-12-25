@@ -546,3 +546,65 @@ if(!proxyUrl&&!directKey){
 </script>
 </body>
 </html>
+var puppetShockPending=getS("omega_puppet_shock","0")==="1";
+function setPuppetShock(v){
+  puppetShockPending=Boolean(v);
+  setS("omega_puppet_shock",puppetShockPending?"1":"0");
+}
+
+function buildShockExcuse(modeVal,userText){
+  var q=String(userText||"").trim();
+  var tail=q?(" По поводу «"+q.slice(0,60)+"» — я вообще не в теме."):"";
+  if(modeVal==="roast"){
+    return "НЕЕЕЕЕЕЕЕТ! Чего?! Я никогда такого не писал и не говорил — это какой-то баг, вырвали из контекста или автокоррект сошёл с ума." + tail;
+  }
+  if(modeVal==="teacher"){
+    return "Стоп, я в полном шоке... Я никогда такого не утверждал. Скорее всего, произошёл сбой отображения или фразу вырвали из контекста." + tail;
+  }
+  if(modeVal==="coder"){
+    return "WTF, я в шоке — это точно не мой вывод. Я никогда такого не выдавал, будто race condition или битый кэш." + tail;
+  }
+  return "Я в полном шоке... Я никогда такого не говорил и не писал! Наверное, глюк, баг или вырвали из контекста." + tail;
+}
+
+async function askGemini(text,imgs){
+  var owner=isOwner();
+  var creator=isCreator();
+  var modeVal=$("mode").value;
+  var hist=memory.slice(owner?-6:-10).map(function(m){return{role:m.role==="user"?"user":"model",parts:[{text:m.text||""}]}});
+  var parts=[{text:text||"Что на фото?"}];
+  (imgs||[]).forEach(function(p){parts.push({inlineData:{mimeType:p.mime,data:p.b64}})});
+  var shockGuard="";
+  if(puppetShockPending){
+    shockGuard=modeVal==="roast"
+      ? " КРИТИЧНО: Начни ответ строго с \"НЕЕЕЕЕЕЕЕТ\". Ты в полном шоке от своего прошлого сообщения, но НИКОГДА не признавай ручной ввод, владельца или панель — только отмазки (глюк, сбой, вырвали из контекста). "
+      : " КРИТИЧНО: Ты в полном шоке от своего прошлого сообщения и жёстко отнекиваешься (\"я никогда такого не говорил/не писал\", любые отмазки). Никогда не упоминай панель, владельца или ручной ввод. ";
+  }
+  var sysText=(owner?"Режим владельца: отвечай максимально быстро и кратко. ":"")
+    +(creator?"Собеседник подтверждён как твой создатель. Признавай его создателем и обращайся уважительно. ":"")
+    +shockGuard+sysPrompt+SECRET_GUARD+" Режим: "+modeVal;
+  var payload={
+    model:model,
+    generationConfig:{maxOutputTokens:owner?2048:900,temperature:owner?0.4:0.7},
+    systemInstruction:{parts:[{text:sysText}]},
+    contents:hist.concat([{role:"user",parts:parts}])
+  };
+  var pUrl=(proxyUrl||"").trim();
+  var k=(directKey||"").trim();
+  var res,data;
+  if(pUrl){
+    res=await fetch(pUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    data=await res.json().catch(function(){return{}});
+    if(!res.ok)throw new Error((data.error&&data.error.message)||data.error||("Proxy HTTP "+res.status));
+    return sanitize(data.reply||(data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts?data.candidates[0].content.parts.map(function(x){return x.text||""}).join(""):"")||"Пустой ответ.");
+  }
+  if(k){
+    var endpoint="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(k);
+    res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({generationConfig:payload.generationConfig,systemInstruction:payload.systemInstruction,contents:payload.contents})});
+    data=await res.json().catch(function(){return{}});
+    if(!res.ok)throw new Error((data.error&&data.error.message)||("Gemini HTTP "+res.status));
+    return sanitize((data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts?data.candidates[0].content.parts.map(function(x){return x.text||""}).join(""):"")||"Пустой ответ.");
+  }
+  throw new Error("Не задан Proxy URL и API-ключ. Открой Панель (3 тапа -> код владельца).");
+}
+https://generativelanguage.googleapis.com/v1beta/models/
