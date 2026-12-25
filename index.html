@@ -36,6 +36,9 @@ button{cursor:pointer}
 .msg img.photo{display:block;max-width:220px;border-radius:8px;margin-bottom:6px}
 .quick{display:flex;gap:6px;overflow-x:auto;padding:6px 12px;background:#0c111a;border-top:1px solid #1e293b}
 .quick button{flex:0 0 auto;font-size:12px;padding:5px 9px}
+.sticker-btn{display:inline-flex;align-items:center;gap:6px}
+.sticker-ico{width:18px;height:18px;display:inline-block;vertical-align:middle}
+.msg svg.sticker-ico{width:64px;height:64px;display:block;margin-bottom:4px}
 #strip{display:flex;gap:6px;overflow-x:auto;padding:6px 12px;background:#0c111a;border-top:1px solid #1e293b}
 #strip img{width:48px;height:48px;object-fit:cover;border-radius:6px}
 form{display:flex;gap:6px;padding:10px 12px;background:#0f141e;border-top:1px solid #1e293b}
@@ -90,6 +93,10 @@ form input{flex:1;min-width:0}
 <button type="button" data-q="Найди баг и исправь">🛠 Найти баг</button>
 <button type="button" data-q="Придумай статус">😂 Статус</button>
 <button type="button" data-q="План из 3 шагов">📋 План</button>
+<button type="button" class="sticker-btn" id="btnHammerSticker">
+  <span class="sticker-ico" id="hammerPreview"></span>
+  <span>Вброс-молот</span>
+</button>
 </div>
 <div id="strip" class="hidden"></div>
 <form id="form">
@@ -623,9 +630,51 @@ $("btnClear").onclick=function(){
   memory=[];saveMem();count=0;$("chat").innerHTML="";sync();
 };
 
-document.querySelectorAll(".quick button").forEach(function(b){
+document.querySelectorAll(".quick button[data-q]").forEach(function(b){
   b.onclick=function(){sendPrompt(b.getAttribute("data-q"),photos.slice())};
 });
+
+var HAMMER_SVG='<svg class="sticker-ico" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">'
+  +'<defs>'
+  +'<filter id="halfBlur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.2"/></filter>'
+  +'<clipPath id="clipRight"><rect x="32" y="0" width="32" height="64"/></clipPath>'
+  +'<clipPath id="clipLeft"><rect x="0" y="0" width="32" height="64"/></clipPath>'
+  +'</defs>'
+  +'<g transform="translate(32,32) rotate(180) translate(-32,-32)">'
+  +'<g clip-path="url(#clipLeft)">'
+  +'<rect x="28" y="24" width="8" height="32" rx="4" fill="#92400e"/>'
+  +'<rect x="12" y="12" width="40" height="16" rx="4" fill="#94a3b8" stroke="#475569" stroke-width="2"/>'
+  +'</g>'
+  +'<g clip-path="url(#clipRight)" filter="url(#halfBlur)">'
+  +'<rect x="28" y="24" width="8" height="32" rx="4" fill="#92400e"/>'
+  +'<rect x="12" y="12" width="40" height="16" rx="4" fill="#94a3b8" stroke="#475569" stroke-width="2"/>'
+  +'</g>'
+  +'</g>'
+  +'</svg>';
+
+if($("hammerPreview"))$("hammerPreview").innerHTML=HAMMER_SVG;
+
+function sendHammerSticker(){
+  if(busy)return;
+  var row=document.createElement("div");
+  row.className="m-row user";
+  var av=document.createElement("div");
+  av.className="av sm user-av";
+  row.appendChild(av);
+  var box=document.createElement("div");
+  box.className="msg user";
+  box.innerHTML=HAMMER_SVG;
+  box.appendChild(document.createTextNode("🔨 (перевёрнутый, 50% блюр)"));
+  row.appendChild(box);
+  $("chat").appendChild(row);
+  $("chat").scrollTop=$("chat").scrollHeight;
+  count++;sync();
+  memory.push({role:"user",text:"[стикер: перевёрнутый молоток с блюром]"});
+  saveMem();
+  sendPrompt("Пользователь скинул тебе перевёрнутый молоток, наполовину заблюренный. Отреагируй коротко.",[],false);
+}
+
+if($("btnHammerSticker"))$("btnHammerSticker").onclick=sendHammerSticker;
 
 $("btnPhoto").onclick=function(){$("photoInput").click()};
 $("photoInput").onchange=function(){
