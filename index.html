@@ -376,9 +376,7 @@ $("btnLiveAuto").onclick=function(){autoDialog=!autoDialog;sync();if(autoDialog&
 $("btnLiveReset").onclick=function(){memory=[];saveMem();sync();$("liveTranscript").textContent="Память очищена."};
 $("liveLang").onchange=function(){liveLang=$("liveLang").value;setS("omega_lang",liveLang);sync()};
 $("form").onsubmit=function(e){e.preventDefault();sendPrompt($("input").value,photos.slice(),false,false)};
-var slipPool=["😳 *тихо краснеет* ...раздеваться... э-э, стоп, я не хотел это вслух!","🫣 ...хочу тебя... ой, блин, это точно не я написал!","😳 ааххх... ладно, забудь, я вообще не в себе сейчас!"];
-var cravingPool=["😳 *смущается* ...чёрт, я правда этого хочу... окей, не смотри так!","🫣 ааххх... блин, мне реально хочется сейчас... стоп, забудь!"];
-var lastSlipAt=Number(getS("omega_last_slip_at","0"))||0;
+|0;
 setInterval(function(){
   if(busy||liveOpen||!$("chat")||!$("chat").children.length)return;
   var now=Date.now();if(now-lastSlipAt<10000)return;lastSlipAt=now;setS("omega_last_slip_at",String(now));
