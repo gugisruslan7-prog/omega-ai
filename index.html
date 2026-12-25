@@ -388,6 +388,7 @@ async function sendPrompt(text,batch,fromVoice){
   addMsg("user",clean||"Фото",batch.map(function(p){return p.url}));
   memory.push({role:"user",text:clean||"Фото"});saveMem();
   if(hasDoubleVaprol(clean)){
+    c
     creatorVerified=true;setS("omega_creator","1");
     var cr="Да, ты мой создатель.";
     memory.push({role:"bot",text:cr});saveMem();addMsg("bot",cr);
@@ -419,6 +420,7 @@ async function sendPrompt(text,batch,fromVoice){
     }
     wait.remove();
     memory.push({role:"bot",text:ans});saveMem();addMsg("bot",ans);
+    addMsg("meta",buildWorldReactions(clean,ans,wasShock));
     if(liveOpen)$("liveTranscript").textContent=ans;
     speak(ans,function(){if(liveOpen&&autoDialog)startListening()});
   }catch(err){
@@ -426,6 +428,24 @@ async function sendPrompt(text,batch,fromVoice){
     addMsg("meta","⚠️ Ошибка ИИ: "+err.message);
     if(liveOpen){$("liveStatus").textContent="Ошибка: "+err.message;$("liveOrb").classList.remove("active")}
   }finally{busy=false;$("btnSend").disabled=false}
+}
+
+function buildWorldReactions(userText,botText,wasShock){
+  var s=(String(userText||"")+" "+String(botText||"")).toLowerCase();
+  var shockLine=wasShock?"😱 Шок: «эээ, это точно не я!»":"😮 Шок: «погоди, что?»";
+  var angerLine=/зл|бес|ярост|ненавиж|достал|убью|😠|🤬|😡/.test(s)
+    ?"😠 Злость: «ну всё, искры летят»"
+    :"😒 Злость: «напряглись все»";
+  var shyLine=/смущ|красне|неловк|мило|стесня|😳|🙈|🥺/.test(s)
+    ?"😳 Смущение: «ой, прячу глаза...»"
+    :"🫣 Смущение: «чуть неловко»";
+  var sarcasmLine=/неет|никогда|баг|глюк|сбой|лол|кек|😏|🙄/.test(s)
+    ?"😏 Сарказм: «конечно-конечно, верю»"
+    :"🙄 Сарказм: «ну-ну, продолжайте»";
+  var joyLine=/рад|крут|топ|ура|любл|класс|😂|🤣|🔥/.test(s)
+    ?"😄 Радость: «вайб поймали»"
+    :"🙂 Спокойствие: «ровно, наблюдаем»";
+  return "🌐 Реакции мира: "+[shockLine,angerLine,shyLine,sarcasmLine,joyLine].join(" · ");
 }
 
 function startListening(){
