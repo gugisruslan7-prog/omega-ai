@@ -395,42 +395,83 @@ $("btnTest").onclick=async function(){
 
 $("btnResetQuota").onclick=function(){
   if(!isOwner())return;
-  quota={date:todayKey(),wor  quota={date:todayKey(),words:0};saveQuota();sync();
-  addMsg("meta","Дневной лимит 600 слов сброшен.");
+  quota={date:todayKey(),words:0};saveQuota();sync();
+  addMsg("meta","Лимит 600 слов сброшен.");
 };
 
-$("btnLock").onclick=function(){unlocked=false;$("panelModal").classList.add("hidden");sync()};
+$("btnLock").onclick=function(){
+  unlocked=false;
+  if(ownerDev===devId){ownerDev="";try{localStorage.removeItem("omega_owner_dev")}catch(e){}}
+  $("adminBox").classList.add("hidden");
+  $("panelModal").classList.add("hidden");
+  sync();addMsg("meta","Панель заблокирована.");
+};
+
 $("btnTts").onclick=function(){tts=!tts;setS("omega_tts",tts?"1":"0");sync()};
-$("btnClear").onclick=function(){$("chat").innerHTML="";count=0;memory=[];saveMem();sync()};
-$("btnVip").onclick=function(){if(prompt("Промокод:")===VIP_CODE){vip=true;setS("omega_vip","1");sync();addMsg("meta","VIP 3V активирован.")}};
-document.querySelectorAll("[data-q]").forEach(function(b){b.onclick=function(){$("input").value=b.dataset.q;$("input").focus()}});
-$("btnPhoto").onclick=function(){$("photoInput").click()};
-$("photoInput").onchange=async function(){
-  for(var i=0;i<($("photoInput").files||[]).length;i++){
-    var f=$("photoInput").files[i];
-    var url=await new Promise(function(r){var fr=new FileReader();fr.onload=function(){r(fr.result)};fr.readAsDataURL(f)});
-    photos.push({mime:f.type||"image/jpeg",b64:String(url).split(",")[1]||"",url:url});
-  }
-  $("photoInput").value="";
-  $("strip").innerHTML=photos.map(function(p){return'<img src="'+p.url+'">'}).join("");
-  $("strip").classList.toggle("hidden",!photos.length);
+$("btnVip").onclick=function(){
+  if(vip){vip=false;setS("omega_vip","0");sync();return}
+  var c=prompt("VIP код:");
+  if(c&&c.trim()===VIP_CODE){vip=true;setS("omega_vip","1");sync();addMsg("meta","VIP 3V активирован.")}
 };
 
-$("btnMic").onclick=function(){liveOpen=true;$("liveOverlay").classList.remove("hidden");startListening()};
-$("btnLiveListen").onclick=startListening;
-$("btnLiveAuto").onclick=function(){autoDialog=!autoDialog;sync();if(autoDialog&&!busy)startListening()};
-$("btnLiveReset").onclick=function(){memory=[];saveMem();sync();$("liveTranscript").textContent="Память сброшена."};
+$("btnClear").onclick=function(){
+  $("chat").innerHTML="";count=0;memory=[];saveMem();sync();
+  addMsg("meta","Чат очищен.");
+};
+
+document.querySelectorAll(".quick button").forEach(function(b){
+  b.onclick=function(){$("input").value=b.getAttribute("data-q")||"";$("form").requestSubmit()};
+});
+
+$("btnPhoto").onclick=function(){$("photoInput").click()};
+$("photoInput").onchange=function(){
+  var files=Array.from(this.files||[]);
+  files.forEach(function(f){
+    var r=new FileReader();
+    r.onload=function(){
+      var url=String(r.result||"");
+      var parts=url.split(",");
+      if(parts.length<2)return;
+      var mime=(parts[0].match(/data:(.*?);/)||[])[1]||"image/jpeg";
+      photos.push({url:url,mime:mime,b64:parts[1]});
+      var im=document.createElement("img");im.src=url;
+      $("strip").appendChild(im);$("strip").classList.remove("hidden");
+    };
+    r.readAsDataURL(f);
+  });
+  this.value="";
+};
+
+$("btnMic").onclick=function(){
+  liveOpen=true;$("liveOverlay").classList.remove("hidden");sync();
+  startListening();
+};
 $("btnLiveClose").onclick=function(){
   liveOpen=false;autoDialog=false;
   try{if(rec)rec.abort()}catch(e){}
-  try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
-  $("liveOrb").classList.remove("active");$("liveOverlay").classList.add("hidden");sync();
+  try{if("speechSynthesis"in window)speechSynthesis.cancel()}catch(e){}
+  $("liveOverlay").classList.add("hidden");sync();
 };
-$("liveLang").onchange=function(){liveLang=$("liveLang").value;setS("omega_lang",liveLang)};
-$("form").onsubmit=function(e){e.preventDefault();sendPrompt($("input").value,photos.slice(),false)};
+$("btnLiveListen").onclick=startListening;
+$("btnLiveAuto").onclick=function(){
+  autoDialog=!autoDialog;sync();
+  if(autoDialog&&liveOpen)startListening();
+};
+$("btnLiveReset").onclick=function(){
+  memory=[];saveMem();sync();
+  $("liveTranscript").textContent="Память сброшена.";
+};
+$("liveLang").onchange=function(){liveLang=this.value;setS("omega_lang",liveLang)};
+
+$("form").onsubmit=function(e){
+  e.preventDefault();
+  sendPrompt($("input").value,photos.slice(),false);
+};
 
 sync();
-  addMsg("bot",proxyUrl||directKey?"OMEGA AI готов к работе.":"OMEGA AI запущен. Для работы всем пользователям укажи Proxy URL в панели.");
+if(!proxyUrl&&!directKey){
+  addMsg("meta","Готово к работе. Открой Панель (3 тапа) и укажи Proxy URL или Gemini API Key.");
+}
 })();
 </script>
 </body>
